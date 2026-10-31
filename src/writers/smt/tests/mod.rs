@@ -63,6 +63,7 @@ fn test_const_datatypes_eq_small_small() {
     let pkg_const_pattern = pkg_consts::PackageConstsPattern {
         pkg_name,
         params: &pkg_inst.params,
+        types: &pkg_inst.types,
     };
     let pkg_const_spec = pkg_const_pattern.datastructure_spec(pkg);
 
@@ -146,6 +147,7 @@ fn test_const_datatypes_remap_consts() {
     let pkg_const_pattern = pkg_consts::PackageConstsPattern {
         pkg_name,
         params: &pkg_inst.params,
+        types: &pkg_inst.types,
     };
     let pkg_const_spec = pkg_const_pattern.datastructure_spec(pkg);
 

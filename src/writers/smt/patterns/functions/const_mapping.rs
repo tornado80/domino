@@ -5,6 +5,7 @@ use crate::{
     identifier::{game_ident::GameConstIdentifier, pkg_ident::PackageConstIdentifier},
     package::{Composition, Package},
     theorem::{GameInstance, Theorem},
+    types::Type,
     writers::smt::{
         exprs::{SmtExpr, SmtLet},
         names::FunctionNameBuilder,
@@ -28,6 +29,7 @@ pub struct PackageConstMappingFunction<'a> {
     pub pkg_name: &'a str,
     pub pkg_inst_name: &'a str,
     pub params: &'a [(PackageConstIdentifier, Expression)],
+    pub types: &'a [(String, Type)],
 }
 
 impl FunctionPattern for PackageConstMappingFunction<'_> {
@@ -54,6 +56,7 @@ impl FunctionPattern for PackageConstMappingFunction<'_> {
         PackageConstsPattern {
             pkg_name: self.pkg_name,
             params: self.params,
+            types: self.types,
         }
         .sort(vec![])
     }
@@ -125,11 +128,13 @@ pub fn define_pkg_const_mapping_fun<'a>(
         pkg_inst_name,
         pkg_name,
         params: &pkg_inst.params,
+        types: &pkg_inst.types,
     };
 
     let pkg_consts = PackageConstsPattern {
         pkg_name,
         params: &pkg_inst.params,
+        types: &pkg_inst.types,
     };
     let pkg_consts_spec = pkg_consts.datastructure_spec(pkg);
 

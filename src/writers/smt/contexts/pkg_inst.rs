@@ -106,6 +106,7 @@ impl<'a> PackageInstanceContext<'a> {
         PackageConstsPattern {
             pkg_name: &self.pkg_inst().pkg.name,
             params: &self.pkg_inst().params,
+            types: &self.pkg_inst().types,
         }
     }
 
@@ -118,6 +119,7 @@ impl<'a> PackageInstanceContext<'a> {
             pkg_name: self.pkg_name(),
             pkg_inst_name: self.pkg_inst_name(),
             params: self.pkg_params(),
+            types: self.pkg_types(),
         }
     }
 

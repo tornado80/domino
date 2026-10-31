@@ -9,7 +9,7 @@ use crate::{
         exprs::{SmtExpr, SmtLet},
         names::{FunctionNameBuilder, SortNameBuilder},
         patterns::{
-            instance_names::{encode_params, only_ints},
+            instance_names::{encode_params, encode_types, only_ints},
             DatastructurePattern, DatastructureSpec,
         },
     },
@@ -19,6 +19,7 @@ use crate::{
 pub struct PackageConstsPattern<'a> {
     pub pkg_name: &'a str,
     pub params: &'a [(PackageConstIdentifier, Expression)],
+    pub types: &'a [(String, Type)],
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -40,32 +41,38 @@ impl<'a> DatastructurePattern<'a> for PackageConstsPattern<'a> {
 
     fn sort_name(&self) -> String {
         let encoded_params = encode_params(only_ints(self.params));
+        let encoded_types = encode_types(self.types.iter().map(|(_, ty)| ty));
 
         SortNameBuilder::new()
             .push(Self::CAMEL_CASE)
             .push(self.pkg_name)
             .maybe_extend(&encoded_params)
+            .maybe_extend(&encoded_types)
             .build()
     }
 
     fn constructor_name(&self, _cons: &Self::Constructor) -> String {
         let encoded_params = encode_params(only_ints(self.params));
+        let encoded_types = encode_types(self.types.iter().map(|(_, ty)| ty));
 
         FunctionNameBuilder::new()
             .push("mk")
             .push(Self::KEBAB_CASE)
             .push(self.pkg_name)
             .maybe_extend(&encoded_params)
+            .maybe_extend(&encoded_types)
             .build()
     }
 
     fn selector_name(&self, sel: &Self::Selector) -> String {
         let encoded_params = encode_params(only_ints(self.params));
+        let encoded_types = encode_types(self.types.iter().map(|(_, ty)| ty));
 
         FunctionNameBuilder::new()
             .push(Self::KEBAB_CASE)
             .push(self.pkg_name)
             .maybe_extend(&encoded_params)
+            .maybe_extend(&encoded_types)
             .push(sel.name)
             .build()
     }
@@ -104,6 +111,7 @@ pub fn bind_pkg_consts<Inner: Into<SmtExpr>>(
     let pattern = PackageConstsPattern {
         pkg_name: pkg_inst.pkg_name(),
         params: &pkg_inst.params,
+        types: &pkg_inst.types,
     };
     let spec = pattern.datastructure_spec(&pkg_inst.pkg);
 
