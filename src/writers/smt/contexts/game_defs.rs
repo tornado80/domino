@@ -349,6 +349,7 @@ pub(crate) fn build_returns(
             game_inst_name,
             game_name,
             game_params,
+            game_types: &game_inst.types,
             pkg_name,
             pkg_params,
             pkg_types: &pkg_inst.types,

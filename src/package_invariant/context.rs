@@ -268,6 +268,7 @@ impl PackageInvariantContext<'_> {
         let game_consts = patterns::oracle_args::GameConstsPattern {
             game_name,
             game_params: gctx.game_params(),
+            game_types: gctx.game_types(),
         };
 
         // the interface requires us to pass in a game instance name, but for the theorem constants
@@ -280,6 +281,7 @@ impl PackageInvariantContext<'_> {
             game_name,
             game_inst_name,
             game_params: gctx.game_params(),
+            game_types: gctx.game_types(),
         };
         let const_mapping_call = const_mapping
             .call(&[theorem_consts

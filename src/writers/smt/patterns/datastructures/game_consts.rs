@@ -10,7 +10,7 @@ use crate::{
         exprs::{SmtExpr, SmtLet},
         names::{FunctionNameBuilder, SortNameBuilder},
         patterns::{
-            instance_names::{encode_params, only_ints},
+            instance_names::{encode_params, encode_types, only_ints},
             DatastructurePattern, DatastructureSpec,
         },
     },
@@ -22,6 +22,7 @@ use super::theorem_consts::TheoremConstsPattern;
 pub struct GameConstsPattern<'a> {
     pub game_name: &'a str,
     pub params: &'a [(GameConstIdentifier, Expression)],
+    pub types: &'a [(String, Type)],
 }
 
 #[derive(PartialEq, Eq, Debug, Clone)]
@@ -43,32 +44,38 @@ impl<'a> DatastructurePattern<'a> for GameConstsPattern<'a> {
 
     fn sort_name(&self) -> String {
         let encoded_params = encode_params(only_ints(self.params));
+        let encoded_types = encode_types(self.types.iter().map(|(_, ty)| ty));
 
         SortNameBuilder::new()
             .push(Self::CAMEL_CASE)
             .push(self.game_name)
             .maybe_extend(&encoded_params)
+            .maybe_extend(&encoded_types)
             .build()
     }
 
     fn constructor_name(&self, _cons: &Self::Constructor) -> String {
         let encoded_params = encode_params(only_ints(self.params));
+        let encoded_types = encode_types(self.types.iter().map(|(_, ty)| ty));
 
         FunctionNameBuilder::new()
             .push("mk")
             .push(Self::KEBAB_CASE)
             .push(self.game_name)
             .maybe_extend(&encoded_params)
+            .maybe_extend(&encoded_types)
             .build()
     }
 
     fn selector_name(&self, sel: &Self::Selector) -> String {
         let encoded_params = encode_params(only_ints(self.params));
+        let encoded_types = encode_types(self.types.iter().map(|(_, ty)| ty));
 
         FunctionNameBuilder::new()
             .push(Self::KEBAB_CASE)
             .push(self.game_name)
             .maybe_extend(&encoded_params)
+            .maybe_extend(&encoded_types)
             .push(sel.name)
             .build()
     }
@@ -107,6 +114,7 @@ pub fn bind_game_consts<Inner: Into<SmtExpr>>(
     let pattern = GameConstsPattern {
         game_name: game_inst.game_name(),
         params: &game_inst.consts,
+        types: &game_inst.types,
     };
     let spec = pattern.datastructure_spec(game_inst.game());
 

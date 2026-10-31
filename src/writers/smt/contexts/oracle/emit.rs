@@ -223,6 +223,7 @@ impl<'a> OracleContext<'a> {
         let game_state = oracle_args::GameStatePattern {
             game_name: game_inst_ctx.game_name(),
             game_params: game_inst_ctx.game_params(),
+            game_types: game_inst_ctx.game_types(),
         };
 
         game_inst_ctx
@@ -411,6 +412,7 @@ impl<'a> OracleContext<'a> {
         let var_gameconsts = GameConstsPattern {
             game_name,
             game_params: game_inst_ctx.game_params(),
+            game_types: game_inst_ctx.game_types(),
         };
 
         let updated_pkgstate = pkg_inst_ctx.smt_update_pkgstate_from_locals().unwrap();

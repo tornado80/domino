@@ -12,7 +12,7 @@ use crate::{
         patterns::{
             datastructures::game_consts::GameConstsPattern as GameConstsDatatypePattern,
             game_consts::{bind_game_consts, bind_theorem_consts},
-            instance_names::{encode_params, only_ints},
+            instance_names::{encode_params, encode_types, only_ints},
             oracle_args::{GameConstsPattern, OracleArgPattern as _, TheoremConstsPattern},
             pkg_consts::PackageConstsPattern,
             DatastructurePattern, FunctionPattern,
@@ -26,6 +26,7 @@ use super::SmtDefineFun;
 pub struct PackageConstMappingFunction<'a> {
     pub game_name: &'a str,
     pub game_params: &'a [(GameConstIdentifier, Expression)],
+    pub game_types: &'a [(String, Type)],
     pub pkg_name: &'a str,
     pub pkg_inst_name: &'a str,
     pub params: &'a [(PackageConstIdentifier, Expression)],
@@ -35,11 +36,13 @@ pub struct PackageConstMappingFunction<'a> {
 impl FunctionPattern for PackageConstMappingFunction<'_> {
     fn function_name(&self) -> String {
         let game_encoded_params = encode_params(only_ints(self.game_params));
+        let game_encoded_types = encode_types(self.game_types.iter().map(|(_, ty)| ty));
 
         FunctionNameBuilder::new()
             .push("pkgconsts")
             .push(self.game_name)
             .maybe_extend(&game_encoded_params)
+            .maybe_extend(&game_encoded_types)
             .push(self.pkg_inst_name)
             .build()
     }
@@ -48,6 +51,7 @@ impl FunctionPattern for PackageConstMappingFunction<'_> {
         let game_consts_pattern = GameConstsPattern {
             game_name: self.game_name,
             game_params: self.game_params,
+            game_types: self.game_types,
         };
         vec![("<game-consts>".to_string(), game_consts_pattern.sort())]
     }
@@ -71,6 +75,7 @@ pub struct GameConstMappingFunction<'a> {
     pub game_name: &'a str,
     pub game_inst_name: &'a str,
     pub game_params: &'a [(GameConstIdentifier, Expression)],
+    pub game_types: &'a [(String, Type)],
 }
 
 impl FunctionPattern for GameConstMappingFunction<'_> {
@@ -96,6 +101,7 @@ impl FunctionPattern for GameConstMappingFunction<'_> {
         GameConstsPattern {
             game_name: self.game_name,
             game_params: self.game_params,
+            game_types: self.game_types,
         }
         .sort()
     }
@@ -125,6 +131,7 @@ pub fn define_pkg_const_mapping_fun<'a>(
     let mapping_fun = PackageConstMappingFunction {
         game_name: game.name(),
         game_params: &game_inst.consts,
+        game_types: &game_inst.types,
         pkg_inst_name,
         pkg_name,
         params: &pkg_inst.params,
@@ -173,11 +180,13 @@ pub fn define_game_const_mapping_fun<'a>(
         game_inst_name,
         game_name,
         game_params: &game_inst.consts,
+        game_types: &game_inst.types,
     };
 
     let game_consts = GameConstsDatatypePattern {
         game_name,
         params: &game_inst.consts,
+        types: &game_inst.types,
     };
     let game_consts_spec = game_consts.datastructure_spec(game);
 

@@ -37,6 +37,7 @@ fn test_const_datatypes_eq_small_small() {
     let game_const_pattern = game_consts::GameConstsPattern {
         game_name,
         params: &game_inst.consts,
+        types: &game_inst.types,
     };
     let game_const_spec = game_const_pattern.datastructure_spec(game);
 
@@ -121,6 +122,7 @@ fn test_const_datatypes_remap_consts() {
     let game_const_pattern = game_consts::GameConstsPattern {
         game_name,
         params: &game_inst.consts,
+        types: &game_inst.types,
     };
     let game_const_spec = game_const_pattern.datastructure_spec(&game);
 
