@@ -336,6 +336,32 @@ mod tests {
         .unwrap()
     }
 
+    /// Story SE 35: a one-sided `--package` run checks its vacuity and its claims on fresh
+    /// solvers.
+    #[test]
+    fn every_terminal_query_of_a_package_run_runs_on_a_fresh_solver() {
+        use crate::util::smtsolver::recording::test::CountingBackend;
+        let out = tempfile::tempdir().unwrap();
+        let backend = CountingBackend::new(IncrementalCvc5Backend);
+        let run = run_pkg_command(
+            &project(),
+            "T",
+            "Ctr",
+            "Step",
+            &LockstepDebugOptions::easycrypt(Some(10_000)),
+            &backend,
+            out.path().to_path_buf(),
+            &mut NopObserver,
+            None,
+        )
+        .unwrap();
+        backend.assert_terminal_queries_fresh();
+        assert!(!run.outcome.pairs.is_empty());
+        // at least the vacuity check of each path (an aborting path settles its claims on
+        // the terminals, with no query)
+        assert!(backend.fresh_solvers() >= run.outcome.pairs.len());
+    }
+
     #[test]
     fn the_call_result_guard_splits_the_none_arm_aborts_and_the_some_arm_verifies() {
         let out = tempfile::tempdir().unwrap();

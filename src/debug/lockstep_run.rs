@@ -70,7 +70,7 @@ use crate::transforms::theorem_transforms::{
     DebugTransform, EasyCryptTransform, EquivalenceTransform,
 };
 use crate::transforms::TheoremTransform;
-use crate::util::smtsolver::{SmtSolver, SmtSolverBackend};
+use crate::util::smtsolver::{RecordingSolver, SmtSolver, SmtSolverBackend};
 use crate::writers::easycrypt::invariant::state_relation_op_name;
 use crate::writers::easycrypt::lower::inline_oracle_ec;
 use crate::writers::smt::contexts::EquivalenceContext;
@@ -949,9 +949,9 @@ where
     let mut solver = if opts.transcript {
         std::fs::create_dir_all(layout.path(&out_dir, ""))?;
         let transcript = std::fs::File::create(layout.path(&out_dir, "transcript.smt2"))?;
-        backend.new_smtsolver_with_transcript(transcript)?
+        RecordingSolver::with_transcript(backend, transcript)?
     } else {
-        backend.new_smtsolver()?
+        RecordingSolver::new(backend)?
     };
     if let Some(ms) = opts.timeout_ms {
         solver.set_option("tlimit-per", &ms.to_string())?;
@@ -1768,7 +1768,8 @@ mod tests {
                 .unwrap()
                 .queries,
         );
-        let mut solver = Cvc5LibBackend::new(true, None).new_smtsolver().unwrap();
+        let backend = Cvc5LibBackend::new(true, None);
+        let mut solver = RecordingSolver::new(&backend).unwrap();
         for e in &base {
             solver.write_smt(e.clone()).unwrap();
         }
@@ -1841,6 +1842,33 @@ mod tests {
             None,
         )
         .unwrap()
+    }
+
+    /// Story SE 35: every terminal query of a lockstep run (the pair-vacuity check, each
+    /// claim's goal, dependency check and parts) is the first and only `check-sat` on a fresh
+    /// solver.
+    #[test]
+    fn every_terminal_query_of_a_lockstep_run_runs_on_a_fresh_solver() {
+        use crate::util::smtsolver::recording::test::CountingBackend;
+        let files = DirectoryFiles::load(Path::new(KEM_DEM)).unwrap();
+        let project = DirectoryProject::load(PathBuf::from(KEM_DEM), &files).unwrap();
+        let backend = CountingBackend::new(Cvc5LibBackend::new(true, None));
+        let run = run_lockstep_command(
+            &project,
+            "kem_dem_cca_ssp",
+            0,
+            "PKDEC",
+            &LockstepDebugOptions::default(),
+            &backend,
+            Some(tempfile::tempdir().unwrap().keep()),
+            &mut NopObserver,
+            None,
+        )
+        .unwrap();
+        backend.assert_terminal_queries_fresh();
+        // at least the vacuity check and one goal for each joint path
+        assert!(!run.outcome.pairs.is_empty());
+        assert!(backend.fresh_solvers() >= 2 * run.outcome.pairs.len());
     }
 
     #[test]

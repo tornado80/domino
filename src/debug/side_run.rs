@@ -57,7 +57,7 @@ use crate::transforms::theorem_transforms::{
     DebugTransform, EasyCryptTransform, EquivalenceTransform,
 };
 use crate::transforms::TheoremTransform;
-use crate::util::smtsolver::{SmtSolver, SmtSolverBackend};
+use crate::util::smtsolver::{RecordingSolver, SmtSolver, SmtSolverBackend};
 use crate::writers::easycrypt::lower::inline_oracle_ec;
 use crate::writers::smt::contexts::EquivalenceContext;
 #[allow(unused_imports)] // named in the module documentation
@@ -432,9 +432,9 @@ pub(crate) fn execute_one_sided<B: SmtSolverBackend>(
 
     let mut solver = if opts.transcript {
         let transcript = std::fs::File::create(layout.path(&out, "transcript.smt2"))?;
-        backend.new_smtsolver_with_transcript(transcript)?
+        RecordingSolver::with_transcript(backend, transcript)?
     } else {
-        backend.new_smtsolver()?
+        RecordingSolver::new(backend)?
     };
     if let Some(ms) = opts.timeout_ms {
         solver.set_option("tlimit-per", &ms.to_string())?;
@@ -610,6 +610,30 @@ mod tests {
             None,
         )
         .unwrap()
+    }
+
+    /// Story SE 35: a one-sided `--game` run checks its vacuity and its claims on fresh
+    /// solvers.
+    #[test]
+    fn every_terminal_query_of_a_game_run_runs_on_a_fresh_solver() {
+        use crate::util::smtsolver::recording::test::CountingBackend;
+        let out = tempfile::tempdir().unwrap();
+        let backend = CountingBackend::new(IncrementalCvc5Backend);
+        let run = run_side_command(
+            &project(),
+            "T",
+            "S",
+            "O",
+            &LockstepDebugOptions::easycrypt(Some(10_000)),
+            &backend,
+            out.path().to_path_buf(),
+            &mut NopObserver,
+            None,
+        )
+        .unwrap();
+        backend.assert_terminal_queries_fresh();
+        assert!(!run.outcome.pairs.is_empty());
+        assert!(backend.fresh_solvers() >= 2 * run.outcome.pairs.len());
     }
 
     const PKG: &str = "package-invariant!main!S-p!";

@@ -59,8 +59,8 @@ use std::time::{Duration, Instant};
 use serde_derive::{Deserialize, Serialize};
 
 use crate::debug::claims::{
-    aggregate, check_claim, check_claims, ClaimGoalView, ClaimQuery, ClaimSet, PairAborts,
-    ResolvedClaims,
+    aggregate, check_claim, check_claims, pair_infeasible, ClaimGoalView, ClaimQuery, ClaimSet,
+    PairAborts, ResolvedClaims,
 };
 use crate::debug::effect::PathEffect;
 use crate::debug::exec::{
@@ -87,7 +87,9 @@ use crate::transforms::theorem_transforms::{
     DebugTransform, EquivalenceTransform, EquivalenceTransformError,
 };
 use crate::transforms::TheoremTransform;
-use crate::util::smtsolver::{SmtSolver, SmtSolverBackend, SmtSolverResponse};
+use crate::util::smtsolver::{
+    FreshSolver, RecordingSolver, SmtSolver, SmtSolverBackend, SmtSolverResponse,
+};
 use crate::writers::smt::contexts::EquivalenceContext;
 use crate::writers::smt::exprs::SmtExpr;
 
@@ -910,9 +912,9 @@ where
         let mut solver = if opts.transcript {
             std::fs::create_dir_all(layout.path(&out_dir, ""))?;
             let transcript = std::fs::File::create(layout.path(&out_dir, "transcript.smt2"))?;
-            backend.new_smtsolver_with_transcript(transcript)?
+            RecordingSolver::with_transcript(backend, transcript)?
         } else {
-            backend.new_smtsolver()?
+            RecordingSolver::new(backend)?
         };
         if let Some(ms) = opts.timeout_ms {
             solver.set_option("tlimit-per", &ms.to_string())?;
@@ -1153,7 +1155,7 @@ impl Checking {
 
     /// The vacuity check, unconditional, then the claims. The stack holds the base frame and
     /// both paths, and is as it was on return.
-    fn check_pair<S: SmtSolver>(
+    fn check_pair<S: FreshSolver>(
         &self,
         solver: &mut S,
         rid: &str,
@@ -1164,7 +1166,7 @@ impl Checking {
         // Vacuity (overview §3) — UNCONDITIONAL as of story 08. `unsat` here means the pair
         // cannot happen; it is **not** the same as `Verified`.
         counters.explored();
-        if matches!(solver.check_sat()?, SmtSolverResponse::Unsat) {
+        if pair_infeasible(&*solver)? {
             let claims = if self.all {
                 self.claims
                     .iter()
@@ -1344,7 +1346,7 @@ impl GoalBlock {
 // ---------------------------------------------------------------------------
 
 #[allow(clippy::too_many_arguments)]
-fn explore_paths<'o, S: SmtSolver>(
+fn explore_paths<'o, S: FreshSolver>(
     solver: &RefCell<S>,
     left_inl: &InlinedOracle,
     right_inl: &InlinedOracle,
@@ -1501,7 +1503,7 @@ fn explore_paths<'o, S: SmtSolver>(
 /// back there (one extra `push`/`pop` wraps the whole terminal so sibling left
 /// paths do not inherit it).
 #[allow(clippy::too_many_arguments)]
-fn handle_left_path<'o, S: SmtSolver>(
+fn handle_left_path<'o, S: FreshSolver>(
     solver: &RefCell<S>,
     checking: &Checking,
     counters: &Counters,
@@ -1662,7 +1664,7 @@ fn handle_left_path<'o, S: SmtSolver>(
 /// One right terminal, under the current left path: assert its (delta) encoding
 /// and run the terminal-pair checks.
 #[allow(clippy::too_many_arguments)]
-fn handle_right_path<'o, S: SmtSolver>(
+fn handle_right_path<'o, S: FreshSolver>(
     solver: &RefCell<S>,
     checking: &Checking,
     counters: &Counters,
@@ -1735,7 +1737,7 @@ fn write_path_delta<S: SmtSolver>(solver: &mut S, path: &TerminalPath) -> Result
 ///
 /// **Only `unsat` prunes.** `Sat`, `Unknown`, timeouts and stashed solver errors
 /// are all `Explore`.
-struct SolverPruner<'s, 'o, S: SmtSolver> {
+struct SolverPruner<'s, 'o, S: FreshSolver> {
     solver: &'s RefCell<S>,
     /// `false` ⇒ never query, never prune. Still `push`es/`pop`s and writes the
     /// per-branch delta, so the stack stays in lockstep and the terminal
@@ -1772,7 +1774,7 @@ struct SolverPruner<'s, 'o, S: SmtSolver> {
     err: Option<crate::util::smtsolver::error::Error>,
 }
 
-impl<'s, 'o, S: SmtSolver> SolverPruner<'s, 'o, S> {
+impl<'s, 'o, S: FreshSolver> SolverPruner<'s, 'o, S> {
     fn new(
         solver: &'s RefCell<S>,
         enabled: bool,
@@ -1857,7 +1859,7 @@ impl<'s, 'o, S: SmtSolver> SolverPruner<'s, 'o, S> {
     }
 }
 
-impl<S: SmtSolver> BranchOracle for SolverPruner<'_, '_, S> {
+impl<S: FreshSolver> BranchOracle for SolverPruner<'_, '_, S> {
     fn enter(&mut self, query: &BranchQuery<'_>) -> Result<Feasibility, ExecError> {
         // Story 10: a set `Ctrl-C` flag stops the walk here — before any `push`
         // or `check-sat`, so the solver stack stays balanced and the driver can
@@ -3388,6 +3390,46 @@ mod story19_tests {
         // because the goal was unsat), and on the other pair one to find it false and one to
         // name which dependency it is
         assert_eq!(run.queries.claims, 2 * 3 + 2 + 3, "{}", render_tree(&run));
+    }
+
+    /// Story SE 35: every terminal query (the pair-vacuity check, each goal, each dependency
+    /// check, each part) is the first and only `check-sat` on a fresh solver; the exploration
+    /// solver answers only the fork queries.
+    #[test]
+    fn every_terminal_query_runs_on_a_fresh_solver() {
+        use crate::util::smtsolver::recording::test::CountingBackend;
+        for oracle in ["Branch", "AbortDiff"] {
+            let backend = CountingBackend::new(Cvc5LibBackend::new(true, None));
+            let run = with_project(DEPS, |proj| {
+                run_debug_command(
+                    proj,
+                    "T",
+                    0,
+                    oracle,
+                    ClaimSet::of(false, None),
+                    &DebugOptions::default(),
+                    &backend,
+                    Some(tempfile::tempdir().unwrap().keep()),
+                    &mut NopObserver,
+                    None,
+                )
+                .unwrap()
+            });
+            let on_exploration = backend.assert_terminal_queries_fresh();
+            let pairs = run
+                .left_paths
+                .iter()
+                .map(|lp| lp.right_paths.len())
+                .sum::<usize>();
+            assert!(pairs > 0, "{oracle}");
+            let fresh = backend.fresh_solvers();
+            assert_eq!(fresh, run.queries.claims + pairs, "{oracle}");
+            assert_eq!(
+                on_exploration + pairs,
+                run.queries.exploration,
+                "{oracle}: the exploration solver answers the fork queries only"
+            );
+        }
     }
 
     #[test]

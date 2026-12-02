@@ -22,7 +22,7 @@ use crate::debug::driver::{
 };
 use crate::debug::layout::{self, Layout};
 use crate::theorem::{ClaimKind, ResolvedClaim};
-use crate::util::smtsolver::{SmtSolver, SmtSolverResponse};
+use crate::util::smtsolver::{FreshSolver, SmtSolver, SmtSolverResponse};
 use crate::writers::smt::contexts::EquivalenceContext;
 use crate::writers::smt::exprs::SmtExpr;
 
@@ -356,24 +356,27 @@ fn false_by_terminals(name: &str, aborts: PairAborts) -> Option<bool> {
 }
 
 /// Check `claim` on the pair whose path conditions are on the solver stack (and found
-/// satisfiable by the pair's vacuity check). The stack is as it was on return.
+/// satisfiable by the pair's vacuity check). The exploration solver answers none of these
+/// queries: each terminal query runs on its own [`FreshSolver::fresh`] solver, loaded with the
+/// live stack, then the claim's dependencies, then the query, and its `check-sat` is the first
+/// and only one there. The exploration solver's stack is not touched.
 ///
 /// 1. A dependency false on the terminals settles it: `Unreachable { DependencyFalse }`, no
 ///    solver call.
-/// 2. Otherwise `push`, assert the claim's dependencies, `push`, assert the negated goal,
-///    `check-sat`. `sat` fails the claim, `unknown` is inconclusive.
+/// 2. Otherwise assert the claim's dependencies and the negated goal, `check-sat`. `sat` fails
+///    the claim, `unknown` is inconclusive.
 /// 3. `unsat` verifies the claim *unless the dependencies alone are unsatisfiable here*: a
 ///    dependency that is a project lemma or a user relation may be false on a pair whose
-///    terminals do not say so. That is one more `check-sat`, asked only after an `unsat`
-///    (a `sat` goal check already proves the dependencies satisfiable), and only for a claim
-///    with such a dependency.
+///    terminals do not say so. That is one more query, asked only after an `unsat` (a `sat`
+///    goal check already proves the dependencies satisfiable), and only for a claim with such
+///    a dependency.
 ///
-/// 4. Where the claim fails or is inconclusive, each of its parts is checked inside the same
-///    dependency frame ([`check_parts`]).
+/// 4. Where the claim fails or is inconclusive, each of its parts is checked under the same
+///    dependencies ([`check_parts`]).
 ///
 /// `model_id` names the model file of a failing check under `models/`; `queries` counts the
 /// `check-sat` calls made.
-pub(crate) fn check_claim<S: SmtSolver>(
+pub(crate) fn check_claim<S: FreshSolver>(
     solver: &mut S,
     claim: &ClaimQuery,
     aborts: PairAborts,
@@ -393,17 +396,16 @@ pub(crate) fn check_claim<S: SmtSolver>(
         ));
     }
 
-    let has_dependencies = !claim.dependencies.is_empty();
-    if has_dependencies {
-        solver.push()?;
-        for (_, assertion) in &claim.dependencies {
-            solver.write_smt(assertion.clone())?;
-        }
-    }
-    let (verdict, model) =
-        check_negated(solver, &claim.negated, out_dir, layout, model_id, queries)?;
+    let dependencies: Vec<&SmtExpr> = claim.dependencies.iter().map(|(_, a)| a).collect();
+    let goal = Query {
+        solver: &*solver,
+        dependencies: &dependencies,
+        out_dir,
+        layout,
+    };
+    let (verdict, model) = goal.check_negated(&claim.negated, model_id, queries)?;
     let parts = if verdict.is_failure() {
-        check_parts(solver, &claim.parts, out_dir, layout, model_id, queries)?
+        goal.check_parts(&claim.parts, model_id, queries)?
     } else {
         Vec::new()
     };
@@ -413,26 +415,27 @@ pub(crate) fn check_claim<S: SmtSolver>(
         model,
         parts,
     };
-    if !has_dependencies {
-        return Ok(checked);
-    }
 
     let by_solver: Vec<&(String, SmtExpr)> = claim
         .dependencies
         .iter()
         .filter(|(name, _)| false_by_terminals(name, aborts).is_none())
         .collect();
-    let dependencies_unsat =
-        matches!(checked.verdict, Verdict::Verified) && !by_solver.is_empty() && {
-            *queries += 1;
-            matches!(solver.check_sat()?, SmtSolverResponse::Unsat)
-        };
-    solver.pop()?;
-    if dependencies_unsat {
-        let dependency = dependency_false_here(solver, &by_solver, queries)?;
+    if matches!(checked.verdict, Verdict::Verified)
+        && !by_solver.is_empty()
+        && unsat_alone(&*solver, &dependencies, queries)?
+    {
+        let dependency = dependency_false_here(&*solver, &by_solver, queries)?;
         return Ok(ClaimVerdict::of(&claim.name, dependency_false(dependency)));
     }
     Ok(checked)
+}
+
+/// The pair-vacuity check: is the pair on the live stack of `solver` infeasible? It runs on a
+/// fresh solver, never on the exploration solver: it makes many quantifier instances, and on
+/// the exploration solver it left the goal queries after it `unknown`.
+pub(crate) fn pair_infeasible<S: FreshSolver>(solver: &S) -> Result<bool, DebugError> {
+    unsat_alone(solver, &[], &mut 0)
 }
 
 fn dependency_false(dependency: String) -> Verdict {
@@ -441,77 +444,102 @@ fn dependency_false(dependency: String) -> Verdict {
     }
 }
 
-/// `push`, assert `negated`, `check-sat`, `pop`, and classify the answer: `unsat` verifies,
-/// `sat` fails, `unknown` is inconclusive. The model of a failing check goes to
-/// `models/<model_id>.smt2`; its text comes back with the verdict.
-fn check_negated<S: SmtSolver>(
-    solver: &mut S,
-    negated: &SmtExpr,
-    out_dir: &Path,
-    layout: Layout,
-    model_id: &str,
+/// A fresh solver holding the live stack of `solver` and then `assertions`.
+fn fresh_with<S: FreshSolver>(solver: &S, assertions: &[&SmtExpr]) -> Result<S::Fresh, DebugError> {
+    let mut fresh = solver.fresh()?;
+    for assertion in assertions {
+        fresh.write_smt((*assertion).clone())?;
+    }
+    Ok(fresh)
+}
+
+/// Are `assertions` unsatisfiable on the live stack of `solver`? One query on a fresh solver.
+fn unsat_alone<S: FreshSolver>(
+    solver: &S,
+    assertions: &[&SmtExpr],
     queries: &mut usize,
-) -> Result<(Verdict, Option<String>), DebugError> {
-    solver.push()?;
-    solver.write_smt(negated.clone())?;
+) -> Result<bool, DebugError> {
+    let mut fresh = fresh_with(solver, assertions)?;
     *queries += 1;
-    let outcome = match solver.check_sat()? {
-        SmtSolverResponse::Unsat => (Verdict::Verified, None),
-        SmtSolverResponse::Sat => {
-            let (rel, text) = write_model(solver, out_dir, layout, model_id)?;
-            (Verdict::GoalFails { model: rel }, Some(text))
-        }
-        SmtSolverResponse::Unknown => match write_model(solver, out_dir, layout, model_id) {
-            Ok((rel, text)) => (Verdict::Inconclusive { model: Some(rel) }, Some(text)),
-            Err(_) => (Verdict::Inconclusive { model: None }, None),
-        },
-    };
-    solver.pop()?;
-    Ok(outcome)
+    let unsat = matches!(fresh.check_sat()?, SmtSolverResponse::Unsat);
+    fresh.close();
+    Ok(unsat)
 }
 
-/// Each part of a claim on its own, on the stack as [`check_claim`] left it: the pair and the
-/// claim's dependencies. The model of a failing part goes to
-/// `models/<model_id>.<part>.smt2`, with each space of the part's name as `-`.
-fn check_parts<S: SmtSolver>(
-    solver: &mut S,
-    parts: &[(String, SmtExpr)],
-    out_dir: &Path,
+/// The goal queries of one claim on one pair: the live stack of `solver`, then the claim's
+/// `dependencies`, then one negated goal or part.
+struct Query<'q, S> {
+    solver: &'q S,
+    dependencies: &'q [&'q SmtExpr],
+    out_dir: &'q Path,
     layout: Layout,
-    model_id: &str,
-    queries: &mut usize,
-) -> Result<Vec<PartVerdict>, DebugError> {
-    parts
-        .iter()
-        .map(|(name, negated)| {
-            // a model file name has no space
-            let part_id = format!("{model_id}.{}", name.replace(' ', "-"));
-            let (verdict, model) =
-                check_negated(solver, negated, out_dir, layout, &part_id, queries)?;
-            Ok(PartVerdict {
-                name: name.clone(),
-                verdict,
-                model,
-            })
-        })
-        .collect()
 }
 
-/// Which dependency is false on the pair: the first of `dependencies` unsatisfiable on its own,
-/// or all of them, joined, when only their conjunction is. On entry the solver holds the pair,
-/// and nothing of the claim.
-fn dependency_false_here<S: SmtSolver>(
-    solver: &mut S,
+impl<S: FreshSolver> Query<'_, S> {
+    /// Assert `negated` on a fresh solver, `check-sat`, and classify the answer: `unsat`
+    /// verifies, `sat` fails, `unknown` is inconclusive. The model of a failing check comes
+    /// from that fresh solver and goes to `models/<model_id>.smt2`; its text comes back with
+    /// the verdict.
+    fn check_negated(
+        &self,
+        negated: &SmtExpr,
+        model_id: &str,
+        queries: &mut usize,
+    ) -> Result<(Verdict, Option<String>), DebugError> {
+        let mut fresh = fresh_with(self.solver, self.dependencies)?;
+        fresh.write_smt(negated.clone())?;
+        *queries += 1;
+        let (out_dir, layout) = (self.out_dir, self.layout);
+        let outcome = match fresh.check_sat()? {
+            SmtSolverResponse::Unsat => (Verdict::Verified, None),
+            SmtSolverResponse::Sat => {
+                let (rel, text) = write_model(&mut fresh, out_dir, layout, model_id)?;
+                (Verdict::GoalFails { model: rel }, Some(text))
+            }
+            SmtSolverResponse::Unknown => {
+                match write_model(&mut fresh, out_dir, layout, model_id) {
+                    Ok((rel, text)) => (Verdict::Inconclusive { model: Some(rel) }, Some(text)),
+                    Err(_) => (Verdict::Inconclusive { model: None }, None),
+                }
+            }
+        };
+        fresh.close();
+        Ok(outcome)
+    }
+
+    /// Each part of a claim on its own, under the claim's dependencies. The model of a failing
+    /// part goes to `models/<model_id>.<part>.smt2`, with each space of the part's name as `-`.
+    fn check_parts(
+        &self,
+        parts: &[(String, SmtExpr)],
+        model_id: &str,
+        queries: &mut usize,
+    ) -> Result<Vec<PartVerdict>, DebugError> {
+        parts
+            .iter()
+            .map(|(name, negated)| {
+                // a model file name has no space
+                let part_id = format!("{model_id}.{}", name.replace(' ', "-"));
+                let (verdict, model) = self.check_negated(negated, &part_id, queries)?;
+                Ok(PartVerdict {
+                    name: name.clone(),
+                    verdict,
+                    model,
+                })
+            })
+            .collect()
+    }
+}
+
+/// Which dependency is false on the pair: the first of `dependencies` unsatisfiable on its own
+/// (each on a fresh solver), or all of them, joined, when only their conjunction is.
+fn dependency_false_here<S: FreshSolver>(
+    solver: &S,
     dependencies: &[&(String, SmtExpr)],
     queries: &mut usize,
 ) -> Result<String, DebugError> {
     for (name, assertion) in dependencies {
-        solver.push()?;
-        solver.write_smt(assertion.clone())?;
-        *queries += 1;
-        let unsat = matches!(solver.check_sat()?, SmtSolverResponse::Unsat);
-        solver.pop()?;
-        if unsat {
+        if unsat_alone(solver, &[assertion], queries)? {
             return Ok(name.clone());
         }
     }
@@ -525,7 +553,7 @@ fn dependency_false_here<S: SmtSolver>(
 /// Check every claim of `claims` on the pair, in order. `skip` says a claim is not checked on
 /// this pair (`--first-failure-per-claim`, once the claim has failed), and then its parts are
 /// not checked either.
-pub(crate) fn check_claims<S: SmtSolver>(
+pub(crate) fn check_claims<S: FreshSolver>(
     solver: &mut S,
     claims: &[ClaimQuery],
     aborts: PairAborts,
@@ -768,7 +796,8 @@ mod tests {
     mod on_a_solver {
         use super::*;
         use crate::util::smtsolver::cvc5lib::Cvc5LibBackend;
-        use crate::util::smtsolver::SmtSolverBackend;
+        use crate::util::smtsolver::recording::test::CountingBackend;
+        use crate::util::smtsolver::RecordingSolver;
 
         fn smt(text: &str) -> SmtExpr {
             SmtExpr::Atom(text.to_string())
@@ -788,11 +817,31 @@ mod tests {
         }
 
         fn checked_on_a_pair(claim: &ClaimQuery) -> (ClaimVerdict, usize, tempfile::TempDir) {
+            let (checked, queries, dir, exploration) = checked_on(claim, &[]);
+            assert_eq!(
+                exploration, 0,
+                "the exploration solver answers no terminal query"
+            );
+            (checked, queries, dir)
+        }
+
+        /// `claim` on a pair that asserts `pair` on top of `x`, with a recording solver over a
+        /// counting backend. Every terminal query must be the first `check-sat` on its own
+        /// solver; the last value is the number of `check-sat`s of the exploration solver.
+        fn checked_on(
+            claim: &ClaimQuery,
+            pair: &[&str],
+        ) -> (ClaimVerdict, usize, tempfile::TempDir, usize) {
             let dir = tempfile::tempdir().unwrap();
             std::fs::create_dir_all(Layout::Plain.path(dir.path(), "models")).unwrap();
-            let mut solver = Cvc5LibBackend::new(true, None).new_smtsolver().unwrap();
+            let backend = CountingBackend::new(Cvc5LibBackend::new(true, None));
+            let mut solver = RecordingSolver::new(&backend).unwrap();
             solver.write_smt(smt("(set-logic ALL)")).unwrap();
             solver.write_smt(smt("(declare-const x Int)")).unwrap();
+            solver.push().unwrap();
+            for assertion in pair {
+                solver.write_smt(smt(assertion)).unwrap();
+            }
             let mut queries = 0;
             let checked = check_claim(
                 &mut solver,
@@ -804,7 +853,38 @@ mod tests {
                 &mut queries,
             )
             .unwrap();
-            (checked, queries, dir)
+            solver.pop().unwrap();
+            let exploration = backend.assert_terminal_queries_fresh();
+            assert_eq!(
+                backend.fresh_solvers(),
+                queries,
+                "one fresh solver per query"
+            );
+            (checked, queries, dir, exploration)
+        }
+
+        /// The dependency-vacuity check and the search for the false dependency each run on
+        /// a fresh solver: a lemma false on the pair makes the claim unreachable.
+        #[test]
+        fn a_dependency_false_on_the_pair_is_found_on_fresh_solvers() {
+            let claim = ClaimQuery {
+                negated: smt("(assert (not (> x 3)))"),
+                ..invariant_on_a_lemma()
+            };
+            let (checked, queries, _dir, exploration) = checked_on(&claim, &["(assert (< x 0))"]);
+            assert_eq!(exploration, 0);
+            assert!(
+                matches!(
+                    &checked.verdict,
+                    Verdict::Unreachable {
+                        reason: Unreachability::DependencyFalse { dependency }
+                    } if dependency == "my-lemma"
+                ),
+                "{:?}",
+                checked.verdict
+            );
+            // the goal, the dependencies alone, then the lemma alone
+            assert_eq!(queries, 3);
         }
 
         /// The old lockstep loop checked each state relation after the claim's dependencies were

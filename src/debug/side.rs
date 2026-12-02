@@ -26,7 +26,7 @@ use std::ops::ControlFlow;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use crate::debug::claims::{check_claim, ClaimQuery, PairAborts};
+use crate::debug::claims::{check_claim, pair_infeasible, ClaimQuery, PairAborts};
 use crate::debug::driver::{ClaimVerdict, DebugError, StopReason, Verdict};
 use crate::debug::exec::Side;
 use crate::debug::exec::{Head, SideExec, SidePos, Terminal};
@@ -36,7 +36,7 @@ use crate::debug::lockstep::{
     LockstepOutcome, LockstepSide, NodeKind, PairRecord, PairSide, SideStep, SideView,
     SolverAnswer,
 };
-use crate::util::smtsolver::{SmtSolver, SmtSolverResponse};
+use crate::util::smtsolver::FreshSolver;
 use crate::writers::smt::exprs::{SmtAssert, SmtExpr, SmtNot};
 
 pub struct SideOptions<'a> {
@@ -53,7 +53,7 @@ pub struct SideOptions<'a> {
 ///
 /// `solver` must already hold the base frame at level 0 (declarations, definitions, the
 /// side's invariants on the old state). It is returned to that state, whatever the outcome.
-pub fn run_side<S: SmtSolver>(
+pub fn run_side<S: FreshSolver>(
     solver: &mut S,
     side: LockstepSide<'_>,
     claims: &[ClaimQuery],
@@ -85,7 +85,7 @@ struct Planned<'a> {
     head: Head<'a>,
 }
 
-struct Walk<'r, 'a, S: SmtSolver> {
+struct Walk<'r, 'a, S: FreshSolver> {
     solver: &'r mut S,
     claims: &'r [ClaimQuery],
     opts: &'r SideOptions<'r>,
@@ -94,7 +94,7 @@ struct Walk<'r, 'a, S: SmtSolver> {
     out: LockstepOutcome,
 }
 
-impl<'a, S: SmtSolver> Walk<'_, 'a, S> {
+impl<'a, S: FreshSolver> Walk<'_, 'a, S> {
     /// Explore the node at `pos`/`head` in a solver scope of its own.
     fn explore(&mut self, pos: SidePos<'a>, head: Head<'a>) -> Result<ControlFlow<()>, DebugError> {
         if self.opts.stop.is_some_and(|s| s.load(Ordering::Relaxed)) {
@@ -284,7 +284,7 @@ impl<'a, S: SmtSolver> Walk<'_, 'a, S> {
             self.solver.write_smt(e.clone())?;
         }
         self.solver.write_smt(path.return_constraint.clone())?;
-        if matches!(self.solver.check_sat()?, SmtSolverResponse::Unsat) {
+        if pair_infeasible(&*self.solver)? {
             return Ok(self
                 .claims
                 .iter()

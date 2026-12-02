@@ -126,15 +126,15 @@ report, and the owner decides on a follow-up story for parallel fresh queries.
       same verdict for each claim as single-claim runs of each claim. (If no small project
       reproduces the pollution, the hop-13 check of §6 is the regression and the unit tests below
       carry the mechanism.)
-- [ ] Unit, the recorder: after `write_smt a; push; write_smt b; pop; push; write_smt c`, `fresh()`
+- [x] Unit, the recorder: after `write_smt a; push; write_smt b; pop; push; write_smt c`, `fresh()`
       loads exactly `a, c`, flat, with the options set before (`tlimit-per`, `produce-models`).
-- [ ] Unit, a counting fake backend: every `check-sat` of a terminal query (vacuity, goal,
+- [x] Unit, a counting fake backend: every `check-sat` of a terminal query (vacuity, goal,
       dependency vacuity, part) is the first `check-sat` on its solver; the exploration solver gets
       only fork queries.
-- [ ] A failing claim still gets its model file under `models/`, from the fresh solver.
-- [ ] `side.rs` (one-sided, `--game` and `--package`) uses fresh solvers for its vacuity check and its
+- [x] A failing claim still gets its model file under `models/`, from the fresh solver.
+- [x] `side.rs` (one-sided, `--game` and `--package`) uses fresh solvers for its vacuity check and its
       claims.
-- [ ] Every verdict of every existing `debug` test is unchanged.
+- [x] Every verdict of every existing `debug` test is unchanged.
 
 ## 6. Acceptance criteria
 
@@ -147,7 +147,7 @@ report, and the owner decides on a follow-up story for parallel fresh queries.
 - [ ] The time ratios of §3.4, with the measured numbers in the implementation report.
 - [ ] CRAP gate of `implement` on the diff: no touched function over budget. `check_claim` gets a test
       at the seam before it is edited.
-- [ ] `cargo build/test/clippy --workspace`, with and without `--features cvc5-lib`: clean.
+- [x] `cargo build/test/clippy --workspace`, with and without `--features cvc5-lib`: clean.
 
 ## 7. How to verify
 

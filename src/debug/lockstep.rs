@@ -64,7 +64,7 @@ use std::time::{Duration, Instant};
 
 use serde_derive::{Deserialize, Serialize};
 
-use crate::debug::claims::{check_claim, ClaimQuery, PairAborts};
+use crate::debug::claims::{check_claim, pair_infeasible, ClaimQuery, PairAborts};
 use crate::debug::driver::{
     lines_view, steps_view, terminal_view, ClaimVerdict, DebugError, PartVerdict, StepView,
     StopReason, TerminalView, Verdict,
@@ -78,7 +78,7 @@ use crate::debug::ir::{ExitGuard, InlinedOracle};
 use crate::debug::layout::Layout;
 use crate::theorem::GameInstance;
 use crate::transforms::samplify::SampleInfo;
-use crate::util::smtsolver::{SmtSolver, SmtSolverResponse};
+use crate::util::smtsolver::{FreshSolver, SmtSolverResponse};
 use crate::writers::smt::exprs::{SmtAssert, SmtEq2, SmtExpr, SmtNot, SmtOr};
 
 // ---------------------------------------------------------------------------
@@ -558,7 +558,7 @@ enum Classification {
     Stuck(StuckReason),
 }
 
-struct Engine<'r, 'a, S: SmtSolver> {
+struct Engine<'r, 'a, S: FreshSolver> {
     solver: &'r mut S,
     terms: &'r LockstepTerms,
     opts: &'r LockstepOptions<'r>,
@@ -576,7 +576,7 @@ struct Engine<'r, 'a, S: SmtSolver> {
 /// declarations, game definitions, invariants on the old states, the
 /// randomness-mapping condition, the shared arguments). It is returned to that
 /// state, whatever the outcome.
-pub fn run_lockstep<S: SmtSolver>(
+pub fn run_lockstep<S: FreshSolver>(
     solver: &mut S,
     left: LockstepSide<'_>,
     right: LockstepSide<'_>,
@@ -624,7 +624,7 @@ pub fn run_lockstep<S: SmtSolver>(
     Ok(engine.out)
 }
 
-impl<'a, S: SmtSolver> Engine<'_, 'a, S> {
+impl<'a, S: FreshSolver> Engine<'_, 'a, S> {
     fn exec(&mut self, side: Side) -> &mut SideExec<'a> {
         match side {
             Side::Left => &mut self.left,
@@ -1222,7 +1222,7 @@ impl<'a, S: SmtSolver> Engine<'_, 'a, S> {
         let terms = self.terms;
         // unconditional: `unsat` means the pair cannot happen, which is not
         // the same as verified
-        if matches!(self.solver.check_sat()?, SmtSolverResponse::Unsat) {
+        if pair_infeasible(&*self.solver)? {
             return Ok(terms
                 .claims
                 .iter()

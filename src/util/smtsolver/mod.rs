@@ -4,6 +4,7 @@ use crate::writers::smt::exprs::SmtExpr;
 use std::fmt;
 
 pub mod error;
+pub mod recording;
 
 #[cfg(feature = "process-solver")]
 pub mod process;
@@ -12,6 +13,7 @@ pub mod process;
 pub mod cvc5lib;
 
 pub use error::{Error, Result};
+pub use recording::{FreshSolver, RecordingSolver};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SmtSolverResponse {
