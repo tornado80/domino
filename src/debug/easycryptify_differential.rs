@@ -346,7 +346,7 @@ fn check(dir: &Path, theorem_name: &str, hop: usize, left: bool, oracle: &str) -
     for e in eqctx.emit_theorem_paramfuncs() {
         emit(&mut smt, e);
     }
-    for e in eqctx.emit_game_definitions() {
+    for e in eqctx.emit_game_definitions(Some(oracle)) {
         emit(&mut smt, e);
     }
     for e in eqctx.emit_constant_declarations(Some(oracle)) {

@@ -91,26 +91,26 @@ verdict. A test covers it (§5).
 
 ## 5. Tests first
 
-- [ ] Red: the base frame of `domino debug` on a test project with two oracles has no `<oracle-`
+- [x] Red: the base frame of `domino debug` on a test project with two oracles has no `<oracle-`
       define-fun and no `(assert (= <return-…-<other oracle>>` line. Same for `debug --lockstep`,
       `debug --game`, `debug --package`, and the EasyCrypt listing (`easycrypt debug`).
-- [ ] The game invariants, `invariant`, the randomness mapping and the constants are still in the
+- [x] The game invariants, `invariant`, the randomness mapping and the constants are still in the
       base.
-- [ ] `prove`, `prove --game` and `prove --package` write byte-identical SMT before and after (an
+- [x] `prove`, `prove --game` and `prove --package` write byte-identical SMT before and after (an
       existing transcript test, or a new one with `--transcript`).
-- [ ] A project lemma that names `<oracle-…>` gives an undeclared-symbol error in `debug`, not a
+- [x] A project lemma that names `<oracle-…>` gives an undeclared-symbol error in `debug`, not a
       verdict.
-- [ ] Every verdict of every `debug` test in `crates/domino/tests` and `src/debug` is unchanged.
+- [x] Every verdict of every `debug` test in `crates/domino/tests` and `src/debug` is unchanged.
 
 ## 6. Acceptance criteria
 
-- [ ] All tests of §5 green.
+- [x] All tests of §5 green.
 - [ ] On Full4WHS hop 13, every verdict of the 13 oracles (both strategies) is unchanged, and
       `easycrypt debug` (relational and `--game H7`) gives the same verdicts.
 - [ ] The base frame of hop 13 `Reveal` is at most 0.5 MB (today 1.83 MB). The report gives the
       before and after sizes and the wall time of the hop-13 runs.
 - [ ] CRAP gate of `implement` on the diff: no touched function over budget.
-- [ ] `cargo build/test/clippy --workspace`, with and without `--features cvc5-lib`: clean.
+- [x] `cargo build/test/clippy --workspace`, with and without `--features cvc5-lib`: clean.
 
 ## 7. How to verify
 

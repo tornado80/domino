@@ -135,9 +135,14 @@ pub(crate) fn emit_theorem_paramfuncs(theorem: &Theorem) -> Vec<SmtExpr> {
 ///
 /// Definitions that would be emitted more than once (e.g. because the same package or the same
 /// game is instantiated twice) are only emitted the first time.
+///
+/// `walked == Some(o)`: the debugger walks the paths of `o` and binds its return itself, so
+/// nothing reads an oracle body; the `<oracle-…>` define-funs are left out (symbolic-execution
+/// story 34). With `None` (`prove`) every body is emitted.
 pub(crate) fn emit_game_definitions<'a>(
     theorem: &'a Theorem<'a>,
     games: &[GameInstanceWithSampleInfo<'a>],
+    walked: Option<&str>,
 ) -> Vec<SmtExpr> {
     let mut out = Vec::new();
 
@@ -154,7 +159,9 @@ pub(crate) fn emit_game_definitions<'a>(
     out.extend(smt_theorem_game_const_mapping_definitions(theorem, games));
     out.extend(smt_game_pkg_const_mapping_definitions(games));
     out.extend(smt_package_return_definitions(games));
-    out.extend(smt_oracle_function_definitions(games));
+    if walked.is_none() {
+        out.extend(smt_oracle_function_definitions(games));
+    }
 
     out
 }
@@ -341,6 +348,10 @@ fn smt_oracle_function_definitions(games: &[GameInstanceWithSampleInfo]) -> Vec<
 /// from its per-path DSA encoding; `return-value-o`, `<return-is-abort-o>` and the new state
 /// stay constrained off `<return-o>` exactly as before, so `emit_oracle_claim_assert`, the
 /// invariants and the relations keep working unchanged.
+///
+/// With `Some(o)`, the other exports get nothing at all: their return is defined only by their
+/// oracle body, which the debug base frame does not hold (symbolic-execution story 34). A
+/// project lemma that names one of them fails with an undeclared symbol, not a wrong verdict.
 pub(crate) fn build_returns(
     game_inst: &GameInstance,
     skip_return_constraint_for: Option<&str>,
@@ -353,6 +364,9 @@ pub(crate) fn build_returns(
     // write declarations of right return constants and constrain them
     let mut out = vec![];
     for export in &game_inst.game().exports {
+        if skip_return_constraint_for.is_some_and(|walked| walked != export.name()) {
+            continue;
+        }
         let pkg_inst = &game_inst.game().pkgs[export.to()];
         let sig = export.sig();
 

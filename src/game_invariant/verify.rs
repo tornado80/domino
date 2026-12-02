@@ -206,7 +206,7 @@ impl<'a, Backend: SmtSolverBackend + Sync, Proj: Project + Sync>
     fn start_frame(&self) -> Vec<SmtExpr> {
         let mut smt = self.eqctx.emit_base_declarations();
         smt.extend(self.eqctx.emit_theorem_paramfuncs());
-        smt.extend(self.eqctx.emit_game_definitions());
+        smt.extend(self.eqctx.emit_game_definitions(None));
         smt.extend(self.eqctx.emit_constant_declarations(None));
         smt.extend(self.eqctx.emit_invariant());
         smt.extend(self.eqctx.emit_initial_state_values());

@@ -237,10 +237,13 @@ impl PackageInvariantContext<'_> {
         game_defs::emit_theorem_paramfuncs(&self.theorem)
     }
 
-    pub(crate) fn emit_game_definitions(&self) -> Vec<SmtExpr> {
+    /// The game definitions; with `Some(oracle)` (the package tree walks `oracle`) without the
+    /// oracle bodies (symbolic-execution story 34).
+    pub(crate) fn emit_game_definitions(&self, walked: Option<&str>) -> Vec<SmtExpr> {
         game_defs::emit_game_definitions(
             &self.theorem,
             &[(self.game_inst_ctx(), &self.sample_info)],
+            walked,
         )
     }
 
@@ -371,7 +374,7 @@ impl PackageInvariantContext<'_> {
         out.extend(self.emit_base_declarations());
         out.extend(self.emit_call_records());
         out.extend(self.emit_theorem_paramfuncs());
-        out.extend(self.emit_game_definitions());
+        out.extend(self.emit_game_definitions(Some(oracle_name)));
         out.extend(self.emit_constant_declarations(Some(oracle_name)));
         out.extend(self.emit_invariant());
         out.push(SmtExpr::Comment(
@@ -527,7 +530,7 @@ mod tests {
         let mut smt = ctx.emit_base_declarations();
         smt.extend(ctx.emit_call_records());
         smt.extend(ctx.emit_theorem_paramfuncs());
-        smt.extend(ctx.emit_game_definitions());
+        smt.extend(ctx.emit_game_definitions(None));
         smt.extend(ctx.emit_constant_declarations(None));
         let field = format!("(Ctr-Step-calls-1 {calls})");
         let mut solver = Cvc5LibBackend::new(true, None).new_smtsolver().unwrap();

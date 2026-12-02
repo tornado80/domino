@@ -153,7 +153,7 @@ impl<'a, Backend: SmtSolverBackend + Sync, Proj: Project + Sync>
         );
         smt.push(SmtExpr::Comment("\n".to_string()));
         smt.push(SmtExpr::Comment("game definitions:\n".to_string()));
-        smt.extend(self.eqctx.emit_game_definitions());
+        smt.extend(self.eqctx.emit_game_definitions(None));
 
         log::debug!(
             "emitting const declarations for {}-{}",

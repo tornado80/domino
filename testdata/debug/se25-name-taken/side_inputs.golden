@@ -1097,58 +1097,6 @@
                   ((<mk-oracle-return-S-<$<!n!>$>-P-<$<!n!>$>-O> (<oracle-return-S-<$<!n!>$>-P-<$<!n!>$>-O-game-state> <GameState_S_<$<!n!>$>>)
                                                                  (<oracle-return-S-<$<!n!>$>-P-<$<!n!>$>-O-return-value-or-abort> (ReturnValue Int)))))
 
-(define-fun <oracle-S-S-P-p-<$<!n!>$>-O>
-            ((<game-state> <GameState_S_<$<!n!>$>>)
-             (<game-consts> <GameConsts_S>)
-             (x Int))
-            <OracleReturn_S_<$<!n!>$>_P_<$<!n!>$>_O>
-            (let ((k (<pkg-state-P-<$<!n!>$>-k> (<game-S-<$<!n!>$>-pkgstate-p> <game-state>))))
-                 (let ((n (<pkg-consts-P-n> (<pkgconsts-S-p> <game-consts>))))
-                      (ite (> n
-                              0)
-                           (let ((k n))
-                                (ite (< x
-                                        0)
-                                     (let ((k x))
-                                          (<mk-oracle-return-S-<$<!n!>$>-P-<$<!n!>$>-O> (<mk-game-S-<$<!n!>$>> (<mk-pkg-state-P-<$<!n!>$>> k))
-                                                                                        (mk-return-value 0)))
-                                     (<mk-oracle-return-S-<$<!n!>$>-P-<$<!n!>$>-O> (<mk-game-S-<$<!n!>$>> (<mk-pkg-state-P-<$<!n!>$>> k))
-                                                                                   (mk-return-value 0))))
-                           (let ((k 0))
-                                (ite (< x
-                                        0)
-                                     (let ((k x))
-                                          (<mk-oracle-return-S-<$<!n!>$>-P-<$<!n!>$>-O> (<mk-game-S-<$<!n!>$>> (<mk-pkg-state-P-<$<!n!>$>> k))
-                                                                                        (mk-return-value 0)))
-                                     (<mk-oracle-return-S-<$<!n!>$>-P-<$<!n!>$>-O> (<mk-game-S-<$<!n!>$>> (<mk-pkg-state-P-<$<!n!>$>> k))
-                                                                                   (mk-return-value 0))))))))
-
-(define-fun <oracle-S-S$side-P-p-<$<!n!>$>-O>
-            ((<game-state> <GameState_S_<$<!n!>$>>)
-             (<game-consts> <GameConsts_S>)
-             (x Int))
-            <OracleReturn_S_<$<!n!>$>_P_<$<!n!>$>_O>
-            (let ((k (<pkg-state-P-<$<!n!>$>-k> (<game-S-<$<!n!>$>-pkgstate-p> <game-state>))))
-                 (let ((n (<pkg-consts-P-n> (<pkgconsts-S-p> <game-consts>))))
-                      (ite (> n
-                              0)
-                           (let ((k n))
-                                (ite (< x
-                                        0)
-                                     (let ((k x))
-                                          (<mk-oracle-return-S-<$<!n!>$>-P-<$<!n!>$>-O> (<mk-game-S-<$<!n!>$>> (<mk-pkg-state-P-<$<!n!>$>> k))
-                                                                                        (mk-return-value 0)))
-                                     (<mk-oracle-return-S-<$<!n!>$>-P-<$<!n!>$>-O> (<mk-game-S-<$<!n!>$>> (<mk-pkg-state-P-<$<!n!>$>> k))
-                                                                                   (mk-return-value 0))))
-                           (let ((k 0))
-                                (ite (< x
-                                        0)
-                                     (let ((k x))
-                                          (<mk-oracle-return-S-<$<!n!>$>-P-<$<!n!>$>-O> (<mk-game-S-<$<!n!>$>> (<mk-pkg-state-P-<$<!n!>$>> k))
-                                                                                        (mk-return-value 0)))
-                                     (<mk-oracle-return-S-<$<!n!>$>-P-<$<!n!>$>-O> (<mk-game-S-<$<!n!>$>> (<mk-pkg-state-P-<$<!n!>$>> k))
-                                                                                   (mk-return-value 0))))))))
-
 (declare-const <<game-state-S-old>>
                <GameState_S_<$<!n!>$>>)
 

@@ -687,8 +687,10 @@ impl<'a> EquivalenceContext<'a> {
         ]
     }
 
-    pub(crate) fn emit_game_definitions(&'a self) -> Vec<SmtExpr> {
-        game_defs::emit_game_definitions(self.theorem, &self.game_instances())
+    /// The game definitions of both games; with `Some(oracle)` (the walk binds the return of
+    /// `oracle`) without the oracle bodies (symbolic-execution story 34).
+    pub(crate) fn emit_game_definitions(&'a self, walked: Option<&str>) -> Vec<SmtExpr> {
+        game_defs::emit_game_definitions(self.theorem, &self.game_instances(), walked)
     }
 
     /// The two game instances of this equivalence, paired with their sampling information.
@@ -1329,22 +1331,29 @@ mod story04_tests {
     }
 
     /// `emit_constant_declarations(Some(o))` differs from `None` by exactly the two
-    /// `constrain_return` asserts for `o` (left + right) and nothing else.
+    /// `constrain_return` asserts for `o` (left + right) and everything of the other oracles
+    /// (story 34: their returns are defined only by the oracle bodies, which debug leaves out).
     #[test]
-    fn skip_return_constraint_drops_exactly_two_asserts() {
+    fn skip_return_constraint_drops_the_tie_and_the_other_oracles() {
         with_eqctx(|eqctx| {
+            let flat = |e: &SmtExpr| {
+                e.to_string()
+                    .split_whitespace()
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            };
             let none: Vec<String> = eqctx
                 .emit_constant_declarations(None)
                 .iter()
-                .map(|e| e.to_string())
+                .map(flat)
                 .collect();
             let some: Vec<String> = eqctx
                 .emit_constant_declarations(Some(ORACLE))
                 .iter()
-                .map(|e| e.to_string())
+                .map(flat)
                 .collect();
 
-            // `some` is `none` with two entries removed, order otherwise preserved.
+            // `some` is a subsequence of `none`
             let mut some_iter = some.iter();
             let mut removed = Vec::new();
             let mut cursor = some_iter.next();
@@ -1356,17 +1365,22 @@ mod story04_tests {
                 }
             }
             assert_eq!(cursor, None, "`some` is not a subsequence of `none`");
-            assert_eq!(removed.len(), 2, "expected exactly two dropped asserts");
-            for r in &removed {
-                let flat: String = r.split_whitespace().collect::<Vec<_>>().join(" ");
+
+            let is_tie = |l: &String| {
+                l.starts_with("(assert (= <return-") && l.contains(&format!("-{ORACLE}> (<oracle-"))
+            };
+            // one tie for the left game instance, one for the right
+            assert_eq!(removed.iter().filter(|l| is_tie(l)).count(), 2);
+            for r in removed.iter().filter(|l| !is_tie(l)) {
                 assert!(
-                    flat.starts_with("(assert (= <return-")
-                        && flat.contains(&format!("-{ORACLE}> (<oracle-")),
-                    "unexpected dropped line: {r}"
+                    !r.contains(&format!("-{ORACLE}>")) && !r.contains(&format!("-{ORACLE} ")),
+                    "a line of {ORACLE} other than its tie was dropped: {r}"
                 );
             }
-            // one for the left game instance, one for the right
-            assert_ne!(removed[0], removed[1]);
+            // nothing of another oracle is left
+            assert!(some
+                .iter()
+                .all(|l| !l.contains("-PKGEN>") && !l.contains("-PKDEC>")));
         });
     }
 }

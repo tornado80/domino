@@ -141,7 +141,7 @@ impl<'a, Backend: SmtSolverBackend + Sync, Proj: Project + Sync>
         base_smt.push(SmtExpr::Comment("theorem param funcs:\n".to_string()));
         base_smt.extend(self.ctx.emit_theorem_paramfuncs());
         base_smt.push(SmtExpr::Comment("game definitions:\n".to_string()));
-        base_smt.extend(self.ctx.emit_game_definitions());
+        base_smt.extend(self.ctx.emit_game_definitions(None));
 
         let ui = Arc::new(Mutex::new(ui));
         ui.lock().unwrap().proofstep_set_claim_groups_count(

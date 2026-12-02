@@ -29,6 +29,8 @@ pub(crate) fn assumption_note(comp: &crate::package::Composition) -> Option<Stri
     verify::assumption_line(&verify::assumed_packages(comp))
 }
 
+#[cfg(test)]
+pub(crate) use free::oracle_frame;
 pub(crate) use free::{base_frame, claims, composition_theorem, free_theorem};
 pub(crate) use lookup::{check_export, composition_of, export_names};
 pub use prove::{prove_game, GameRequest};

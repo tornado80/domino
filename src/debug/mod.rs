@@ -34,4 +34,6 @@ pub mod sweep;
 pub mod view;
 
 #[cfg(test)]
+mod base_frame_tests;
+#[cfg(test)]
 mod easycryptify_differential;

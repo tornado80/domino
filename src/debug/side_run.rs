@@ -866,7 +866,8 @@ mod tests {
     }
 
     /// Story 30: the move of the free composition to `game_invariant` changes nothing. The
-    /// golden files were written from the code before the move.
+    /// golden files were written from the code before the move; story 34 removed the oracle
+    /// bodies from the base frame, and nothing else.
     #[test]
     fn the_side_inputs_match_the_golden_from_before_the_move() {
         for dir in ["testdata/debug/se25", "testdata/debug/se25-name-taken"] {

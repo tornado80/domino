@@ -72,6 +72,8 @@ All on hop 13 `Reveal` J6, cvc5 1.4.0, one process for each query. The lockstep 
 | 2 | 35 | Every terminal query runs on a fresh solver | `35-every-terminal-query-runs-on-a-fresh-solver.md` | — (34 makes it faster) |
 | 3 | 36 | One SMT file for each terminal query | `36-one-smt-file-for-each-terminal-query.md` | 35 |
 
+Story 34 is done (implementation report beside the story).
+
 Between 35 and 36, the old per-pair files are still written. They then disagree with the run more
 often, because the run is fresh and the files are not. Story 36 closes that window.
 

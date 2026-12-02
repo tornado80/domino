@@ -219,7 +219,7 @@ fn frame(
 ) -> Vec<SmtExpr> {
     let mut base = eqctx.emit_base_declarations();
     base.extend(eqctx.emit_theorem_paramfuncs());
-    base.extend(eqctx.emit_game_definitions());
+    base.extend(eqctx.emit_game_definitions(unconstrained));
     base.extend(eqctx.emit_constant_declarations(unconstrained));
     base.extend(eqctx.emit_auto_randomness(oracle));
     base.extend(eqctx.emit_invariant());

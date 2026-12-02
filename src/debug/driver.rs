@@ -1009,7 +1009,7 @@ pub(crate) fn shared_base_frame<'a>(
     let mut base = vec![SmtExpr::Comment(" domino debug — base frame ".to_string())];
     base.extend(eqctx.emit_base_declarations());
     base.extend(eqctx.emit_theorem_paramfuncs());
-    base.extend(eqctx.emit_game_definitions());
+    base.extend(eqctx.emit_game_definitions(Some(oracle)));
     base.extend(eqctx.emit_constant_declarations(Some(oracle)));
     base.extend(eqctx.emit_auto_randomness(oracle));
     base.extend(eqctx.emit_invariant());
@@ -2376,7 +2376,7 @@ mod tests {
             for entry in eqctx.emit_theorem_paramfuncs() {
                 solver.write_smt(entry).unwrap();
             }
-            for entry in eqctx.emit_game_definitions() {
+            for entry in eqctx.emit_game_definitions(None) {
                 solver.write_smt(entry).unwrap();
             }
             for entry in eqctx.emit_constant_declarations(None) {
