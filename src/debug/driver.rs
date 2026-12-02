@@ -60,7 +60,7 @@ use serde_derive::{Deserialize, Serialize};
 
 use crate::debug::claims::{
     aggregate, check_claim, check_claims, pair_infeasible, ClaimGoalView, ClaimQuery, ClaimSet,
-    PairAborts, ResolvedClaims,
+    PairAborts, PairOut, ResolvedClaims,
 };
 use crate::debug::effect::PathEffect;
 use crate::debug::exec::{
@@ -76,7 +76,7 @@ use crate::debug::layout::{self, Layout, DOMINO_DEBUG_DIR};
 use crate::debug::progress::{DebugEvent, DebugObserver, SharedObserver};
 use crate::debug::render;
 use crate::debug::report;
-use crate::debug::smtout::{SmtOut, SmtWriter};
+use crate::debug::smtout::{sequential_header, SmtOut, SmtWriter};
 use crate::debug::sweep::{SweepEntry, Target};
 use crate::gamehops::equivalence::Equivalence;
 use crate::gamehops::GameHop;
@@ -902,7 +902,7 @@ where
         // monolithic `transcript.smt2` is opt-in (`--transcript`) — it doubles
         // every byte the driver sends and is only useful for debugging the
         // driver itself.
-        let smt_writer = SmtWriter::new(&out_dir, layout, opts.smt_out, &run)?;
+        let smt_writer = SmtWriter::new(&out_dir, layout, opts.smt_out, sequential_header(&run))?;
         // Computed once here (story 11): the negated claim goals. The pair check used to
         // re-derive them per pair; the `smt/` files embed their text.
         let checking = Checking::new(&eqctx, &claims, oracle, all_claims, opts, layout);
@@ -1136,23 +1136,6 @@ impl Checking {
         }
     }
 
-    /// One block per claim for the `smt/` pair files: its dependencies, then its goal.
-    fn goals(&self) -> Vec<GoalBlock> {
-        self.claims
-            .iter()
-            .map(|claim| GoalBlock {
-                claim: claim.name.clone(),
-                dependencies: claim
-                    .dependencies
-                    .iter()
-                    .map(|(_, assertion)| assertion.to_string())
-                    .collect(),
-                negated: claim.negated.to_string(),
-                parts: part_blocks(claim),
-            })
-            .collect()
-    }
-
     /// The vacuity check, unconditional, then the claims. The stack holds the base frame and
     /// both paths, and is as it was on return.
     fn check_pair<S: FreshSolver>(
@@ -1160,13 +1143,13 @@ impl Checking {
         solver: &mut S,
         rid: &str,
         aborts: PairAborts,
-        out_dir: &Path,
+        out: &PairOut<'_>,
         counters: &Counters,
     ) -> Result<PairCheck, DebugError> {
         // Vacuity (overview §3) — UNCONDITIONAL as of story 08. `unsat` here means the pair
         // cannot happen; it is **not** the same as `Verified`.
         counters.explored();
-        if pair_infeasible(&*solver)? {
+        if pair_infeasible(&*solver, &out.smt)? {
             let claims = if self.all {
                 self.claims
                     .iter()
@@ -1188,8 +1171,7 @@ impl Checking {
                 solver,
                 &self.claims,
                 aborts,
-                out_dir,
-                self.layout,
+                out,
                 rid,
                 &mut queries,
                 |claim| {
@@ -1224,15 +1206,7 @@ impl Checking {
             let [claim] = self.claims.as_slice() else {
                 unreachable!("a single-claim run checks one claim");
             };
-            let checked = check_claim(
-                solver,
-                claim,
-                aborts,
-                out_dir,
-                self.layout,
-                rid,
-                &mut queries,
-            )?;
+            let checked = check_claim(solver, claim, aborts, out, rid, &mut queries)?;
             PairCheck {
                 verdict: checked.verdict.clone(),
                 model_smt: checked.model.clone(),
@@ -1285,59 +1259,6 @@ impl Checking {
                 summary
             })
             .collect()
-    }
-}
-
-/// One claim's part of a pair's `smt/` file.
-pub struct GoalBlock {
-    pub claim: String,
-    /// Assertions of the claim's own dependencies (empty in a single-claim run: they are in
-    /// the base frame).
-    pub dependencies: Vec<String>,
-    pub negated: String,
-    /// `(name, negated part)` for each part of the claim's goal.
-    pub parts: Vec<(String, String)>,
-}
-
-/// The parts of `claim`, rendered for its [`GoalBlock`].
-pub(crate) fn part_blocks(claim: &ClaimQuery) -> Vec<(String, String)> {
-    claim
-        .parts
-        .iter()
-        .map(|(name, negated)| (name.clone(), negated.to_string()))
-        .collect()
-}
-
-impl GoalBlock {
-    /// The check as the solver got it at a pair, for an `smt/` file: `push`, the dependencies,
-    /// the negated goal and its `check-sat`, then each part of `parts` that has a verdict in
-    /// the same way, then `pop`. `failures_only` leaves out the parts that verified.
-    pub fn render(&self, verdict: &Verdict, parts: &[PartVerdict], failures_only: bool) -> String {
-        let mut s = format!("; ---- {}: {} ----\n(push 1)\n", self.claim, verdict.slug());
-        for dependency in &self.dependencies {
-            s.push_str(dependency);
-            s.push('\n');
-        }
-        s.push_str(&format!(
-            "(push 1)\n{}\n(check-sat)\n(get-model)\n(pop 1)\n",
-            self.negated
-        ));
-        for part in parts {
-            if failures_only && !part.verdict.is_failure() {
-                continue;
-            }
-            let Some((_, negated)) = self.parts.iter().find(|(name, _)| *name == part.name) else {
-                continue;
-            };
-            s.push_str(&format!(
-                "; ---- {} → {}: {} ----\n(push 1)\n{negated}\n(check-sat)\n(get-model)\n(pop 1)\n",
-                self.claim,
-                part.name,
-                part.verdict.slug()
-            ));
-        }
-        s.push_str("(pop 1)\n\n");
-        s
     }
 }
 
@@ -1552,11 +1473,6 @@ fn handle_left_path<'o, S: FreshSolver>(
     };
     let mut right_shortcuts = 0usize;
 
-    // Story 11: `smt/<lid>/left.smt2` — this left path's own delta, written for
-    // every explored left path (independent of `reachable` and of the pair
-    // coverage mode), so it can be `cat`-reassembled with `base.smt2`.
-    smt_writer.write_left(lid, &left_view)?;
-
     if reachable {
         let mut right_pruner = SolverPruner::new(
             solver,
@@ -1593,11 +1509,20 @@ fn handle_left_path<'o, S: FreshSolver>(
                 }
                 *right_counter += 1;
                 let rid = format!("{lid}.{}", *right_counter);
+                // `smt/<L>/<R>/<query>.smt2` for the terminal queries of this pair
+                let out = PairOut {
+                    out_dir,
+                    layout: checking.layout,
+                    smt: smt_writer.pair(
+                        format!("{lid}/{}", *right_counter),
+                        format!("left path #{lid}, right path #{rid}"),
+                    ),
+                };
                 match handle_right_path(
                     solver,
                     checking,
                     counters,
-                    out_dir,
+                    &out,
                     &right_inl.listing,
                     &rid,
                     lp.terminal.is_abort(),
@@ -1605,14 +1530,6 @@ fn handle_left_path<'o, S: FreshSolver>(
                     observer,
                 ) {
                     Ok(rv) => {
-                        // Story 11: `smt/<lid>/<r>.smt2` for the pairs the
-                        // coverage mode wants (a no-op otherwise).
-                        if let Err(e) =
-                            smt_writer.write_pair(lid, left_view, &rv, &checking.goals())
-                        {
-                            *fatal = Some(DebugError::Io(e));
-                            return ControlFlow::Break(());
-                        }
                         left_view.right_paths.push(rv);
                         ControlFlow::Continue(())
                     }
@@ -1668,7 +1585,7 @@ fn handle_right_path<'o, S: FreshSolver>(
     solver: &RefCell<S>,
     checking: &Checking,
     counters: &Counters,
-    out_dir: &Path,
+    out: &PairOut<'_>,
     right_listing: &Listing,
     rid: &str,
     left_aborts: bool,
@@ -1688,7 +1605,7 @@ fn handle_right_path<'o, S: FreshSolver>(
             left: left_aborts,
             right: rp.terminal.is_abort(),
         };
-        let check = checking.check_pair(&mut *s, rid, aborts, out_dir, counters)?;
+        let check = checking.check_pair(&mut *s, rid, aborts, out, counters)?;
         s.pop()?;
         drop(s);
         observer.borrow_mut().on_event(&DebugEvent::PairChecked {
@@ -2244,7 +2161,6 @@ mod tests {
     use crate::debug::progress::{DebugEvent, NopObserver};
     use crate::project::{DirectoryFiles, DirectoryProject};
     use crate::util::smtsolver::cvc5lib::Cvc5LibBackend;
-    use std::fmt::Write as _;
     use std::sync::atomic::AtomicBool;
 
     fn with_project<R>(dir: &str, f: impl FnOnce(&DirectoryProject) -> R) -> R {
@@ -2551,17 +2467,10 @@ mod tests {
                 .exists(),
             "transcript.smt2 must not be written without --transcript"
         );
-        // The `smt/` tree is the default artifact: base frame + one delta per
-        // explored left path.
+        // The `smt/` tree is the default artifact: the base frame, and nothing for a green run.
         let smt = std::path::Path::new(&run.out_dir).join("sequential/smt");
         assert!(smt.join("base.smt2").exists());
-        for lp in &run.left_paths {
-            assert!(
-                smt.join(&lp.id).join("left.smt2").exists(),
-                "missing smt/{}/left.smt2",
-                lp.id
-            );
-        }
+        assert!(crate::debug::smtout::query_files(&smt).is_empty());
     }
 
     /// Story 11: `--transcript` re-enables `transcript.smt2`, and the story-06
@@ -2604,15 +2513,12 @@ mod tests {
             .exists());
     }
 
-    /// Story 11 — the self-containment property. An emitted pair file's body is
-    /// exactly `base ++ left.smt ++ right.smt ++ vacuity ++ negated goal`. We
-    /// re-feed `base.smt2 ++ lp.smt ++ rp.smt` to a fresh solver (this is what
-    /// the file contains, minus comments) and confirm the vacuity + goal answers
-    /// reproduce the verdict `domino debug` recorded — i.e. nothing else was on
-    /// the solver stack and the `reported_*` watermarks really are prefixes.
+    /// Symbolic-execution story 36: with `--smt all`, every terminal query has its own file
+    /// `smt/<L>/<R>/<query>.smt2`, with one `check-sat` and no `:incremental`, and the file
+    /// alone gives the answer in its header (the `cvc5` binary).
     #[test]
-    fn emitted_pair_file_reproduces_the_recorded_verdict() {
-        use crate::util::smtsolver::{SmtSolver, SmtSolverBackend, SmtSolverResponse};
+    fn each_terminal_query_has_a_file_that_gives_its_answer() {
+        use crate::debug::smtout::{query_files, replay};
 
         let run = run_in_tmp(
             "example-projects/hello-world",
@@ -2625,61 +2531,35 @@ mod tests {
             },
         );
         let smt = std::path::Path::new(&run.out_dir).join("sequential/smt");
-        let base = std::fs::read_to_string(smt.join("base.smt2")).unwrap();
-
-        let mut checked = 0usize;
+        let mut pairs = 0usize;
         for lp in &run.left_paths {
             for rp in &lp.right_paths {
                 let rtail = rp.id.rsplit('.').next().unwrap();
-                let file = smt.join(&lp.id).join(format!("{rtail}.smt2"));
-                let text = std::fs::read_to_string(&file).unwrap();
-                assert!(text.contains("(get-model)") && text.contains("(pop 1)"));
-
-                // The goal text is what the file puts after `(push 1)`.
-                let goal = text
-                    .rsplit_once("(push 1)\n")
-                    .unwrap()
-                    .1
-                    .split_once("\n(check-sat)")
-                    .unwrap()
-                    .0;
-
-                let backend = Cvc5LibBackend::new(true, None);
-                let mut s = backend.new_smtsolver().unwrap();
-                s.write_str(&base).unwrap();
-                for line in lp.smt.iter().chain(rp.smt.iter()) {
-                    s.write_str(line).unwrap();
-                    s.write_str("\n").unwrap();
-                }
-                let vac = s.check_sat().unwrap();
-                s.push().unwrap();
-                s.write_str(goal).unwrap();
-                let goal_ans = s.check_sat().unwrap();
-                s.pop().unwrap();
-
+                let dir = smt.join(&lp.id).join(rtail);
+                assert!(dir.join("vacuity.smt2").is_file(), "pair #{}", rp.id);
+                let goal = dir.join("same-output.smt2");
                 match &rp.verdict {
-                    Verdict::Verified => {
-                        assert_ne!(vac, SmtSolverResponse::Unsat, "{}", file.display());
-                        assert_eq!(goal_ans, SmtSolverResponse::Unsat, "{}", file.display());
-                    }
-                    Verdict::Unreachable { .. } => {
-                        assert_eq!(vac, SmtSolverResponse::Unsat, "{}", file.display());
-                    }
-                    Verdict::GoalFails { .. } => {
-                        assert_ne!(vac, SmtSolverResponse::Unsat, "{}", file.display());
-                        assert_eq!(goal_ans, SmtSolverResponse::Sat, "{}", file.display());
-                    }
-                    Verdict::Inconclusive { .. } => {}
+                    Verdict::Unreachable { .. } => assert!(!goal.exists(), "pair #{}", rp.id),
+                    _ => assert!(goal.is_file(), "pair #{}", rp.id),
                 }
-                checked += 1;
+                pairs += 1;
             }
         }
-        assert!(checked > 0, "no pairs to check");
+        assert!(pairs > 0, "no pairs to check");
+        let files = query_files(&smt);
+        assert!(files.len() >= pairs);
+        for file in files {
+            let text = std::fs::read_to_string(&file).unwrap();
+            assert_eq!(text.matches("(check-sat)").count(), 1, "{}", file.display());
+            assert!(!text.contains("incremental"), "{}", file.display());
+            assert!(!text.contains("(push"), "{}", file.display());
+            let (got, recorded) = replay(&file);
+            assert_eq!(got, recorded, "{}", file.display());
+        }
     }
 
     /// Story 11 — ids in `smt/` match the ids `trace.json` / the HTML show:
-    /// `smt/<L>/<R>.smt2` exists for every pair the coverage mode covers, and
-    /// `smt/<L>/left.smt2` for every explored left path.
+    /// `smt/<L>/<R>/vacuity.smt2` exists for every pair, in `all` mode.
     #[test]
     fn smt_tree_ids_match_the_trace() {
         let run = run_in_tmp(
@@ -2695,15 +2575,10 @@ mod tests {
         let smt = std::path::Path::new(&run.out_dir).join("sequential/smt");
         assert!(smt.join("base.smt2").exists());
         for lp in &run.left_paths {
-            assert!(
-                smt.join(&lp.id).join("left.smt2").exists(),
-                "left #{}",
-                lp.id
-            );
             for rp in &lp.right_paths {
                 let rtail = rp.id.rsplit('.').next().unwrap();
                 assert!(
-                    smt.join(&lp.id).join(format!("{rtail}.smt2")).exists(),
+                    smt.join(&lp.id).join(rtail).join("vacuity.smt2").exists(),
                     "pair #{}",
                     rp.id
                 );
@@ -2711,9 +2586,8 @@ mod tests {
         }
     }
 
-    /// Story 11 — `--smt failures` (the default) writes pair files only for
-    /// goal-fails / inconclusive pairs; a fully-green run gets `base.smt2` +
-    /// `left.smt2`s and no pair files.
+    /// Story 11 — `--smt failures` (the default) writes query files only for the goals that
+    /// fail or are inconclusive; a fully-green run gets `base.smt2` and no query file.
     #[test]
     fn smt_failures_covers_only_failing_pairs() {
         let run = run_in_tmp(
@@ -2725,24 +2599,18 @@ mod tests {
         );
         assert_eq!(run.summary.goal_fails + run.summary.inconclusive, 0);
         let smt = std::path::Path::new(&run.out_dir).join("sequential/smt");
-        for lp in &run.left_paths {
-            for rp in &lp.right_paths {
-                let rtail = rp.id.rsplit('.').next().unwrap();
-                assert!(
-                    !smt.join(&lp.id).join(format!("{rtail}.smt2")).exists(),
-                    "no pair file expected for the green pair #{}",
-                    rp.id
-                );
-            }
-        }
+        assert!(smt.join("base.smt2").exists());
+        assert_eq!(
+            crate::debug::smtout::query_files(&smt),
+            Vec::<std::path::PathBuf>::new()
+        );
     }
 
-    /// Story 11 — `--smt deltas`: the per-pair file carries neither the base
-    /// frame nor the left path, and `base.smt2 ++ left.smt2 ++ <r>.smt2`
-    /// reassembles to the recorded verdict.
+    /// Story 36 — `--smt deltas`: a query file carries no level 0, and `base.smt2` followed
+    /// by it gives the answer in its header, as `all` does.
     #[test]
-    fn smt_deltas_files_are_headerless_and_reassemble() {
-        use crate::util::smtsolver::{SmtSolver, SmtSolverBackend, SmtSolverResponse};
+    fn smt_deltas_files_reassemble_to_the_recorded_answers() {
+        use crate::debug::smtout::{query_files, replay_after};
 
         let run = run_in_tmp(
             "example-projects/hello-world",
@@ -2756,88 +2624,15 @@ mod tests {
         );
         let smt = std::path::Path::new(&run.out_dir).join("sequential/smt");
         let base = std::fs::read_to_string(smt.join("base.smt2")).unwrap();
-
-        let mut checked = 0usize;
-        for lp in &run.left_paths {
-            let left = std::fs::read_to_string(smt.join(&lp.id).join("left.smt2")).unwrap();
-            assert!(!left.contains("set-logic"), "left.smt2 is always a delta");
-            for rp in &lp.right_paths {
-                let rtail = rp.id.rsplit('.').next().unwrap();
-                let pair = std::fs::read_to_string(smt.join(&lp.id).join(format!("{rtail}.smt2")))
-                    .unwrap();
-                assert!(
-                    !pair.contains("set-logic"),
-                    "deltas pair file must not carry the base frame"
-                );
-                assert!(pair.contains("cat sequential/smt/base.smt2"));
-
-                // Reassemble base ++ left ++ pair-right and re-derive the
-                // vacuity answer (the `cat … | cvc5` recipe, in-process).
-                let backend = Cvc5LibBackend::new(true, None);
-                let mut s = backend.new_smtsolver().unwrap();
-                s.write_str(&base).unwrap();
-                for line in lp.smt.iter().chain(rp.smt.iter()) {
-                    s.write_str(line).unwrap();
-                    s.write_str("\n").unwrap();
-                }
-                let vac = s.check_sat().unwrap();
-                if let Verdict::Unreachable { .. } = rp.verdict {
-                    assert_eq!(vac, SmtSolverResponse::Unsat);
-                } else {
-                    assert_ne!(vac, SmtSolverResponse::Unsat);
-                }
-                checked += 1;
-            }
+        let files = query_files(&smt);
+        assert!(!files.is_empty());
+        for file in files {
+            let text = std::fs::read_to_string(&file).unwrap();
+            assert!(!text.contains("set-logic"), "{}", file.display());
+            assert!(text.contains("; run:  cat sequential/smt/base.smt2 sequential/smt/"));
+            let (got, recorded) = replay_after(&base, &file);
+            assert_eq!(got, recorded, "{}", file.display());
         }
-        assert!(checked > 0);
-    }
-
-    /// Story 11 — the killer test against the **real `cvc5` binary** (not the
-    /// lib backend): an emitted self-contained pair file runs to completion with
-    /// a bare `cvc5 <file>` and its second `(check-sat)` matches the recorded
-    /// verdict. Ignored by default — needs `cvc5` on `PATH`.
-    #[test]
-    #[ignore = "needs the cvc5 binary on PATH"]
-    fn emitted_pair_file_runs_under_the_cvc5_binary() {
-        let run = run_in_tmp(
-            "example-projects/kem-dem/kem-dem-cca-ssp",
-            "kem_dem_cca_ssp",
-            "PKGEN",
-            "same-output",
-            DebugOptions {
-                smt_out: SmtOut::All,
-                ..DebugOptions::default()
-            },
-        );
-        let smt = std::path::Path::new(&run.out_dir).join("sequential/smt");
-        let mut checked = 0usize;
-        for lp in &run.left_paths {
-            for rp in &lp.right_paths {
-                let rtail = rp.id.rsplit('.').next().unwrap();
-                let file = smt.join(&lp.id).join(format!("{rtail}.smt2"));
-                let out = std::process::Command::new("cvc5")
-                    .arg("--lang")
-                    .arg("smt2")
-                    .arg(&file)
-                    .output()
-                    .expect("run cvc5");
-                let stdout = String::from_utf8_lossy(&out.stdout);
-                // First line: vacuity; second: negated goal.
-                let answers: Vec<&str> = stdout.lines().take(2).collect();
-                assert_eq!(answers.first().copied(), Some("sat"), "vacuity: {stdout}");
-                match &rp.verdict {
-                    Verdict::Verified => {
-                        assert_eq!(answers.get(1).copied(), Some("unsat"), "{}", file.display())
-                    }
-                    Verdict::GoalFails { .. } => {
-                        assert_eq!(answers.get(1).copied(), Some("sat"), "{}", file.display())
-                    }
-                    _ => {}
-                }
-                checked += 1;
-            }
-        }
-        assert!(checked > 0);
     }
 
     /// The epic's primary target, happy path: exits ok, every surviving pair is

@@ -64,7 +64,7 @@ use std::time::{Duration, Instant};
 
 use serde_derive::{Deserialize, Serialize};
 
-use crate::debug::claims::{check_claim, pair_infeasible, ClaimQuery, PairAborts};
+use crate::debug::claims::{check_claim, pair_infeasible, ClaimQuery, PairAborts, PairOut};
 use crate::debug::driver::{
     lines_view, steps_view, terminal_view, ClaimVerdict, DebugError, PartVerdict, StepView,
     StopReason, TerminalView, Verdict,
@@ -76,6 +76,7 @@ use crate::debug::exec::{
 };
 use crate::debug::ir::{ExitGuard, InlinedOracle};
 use crate::debug::layout::Layout;
+use crate::debug::smtout::{PairFiles, SmtWriter};
 use crate::theorem::GameInstance;
 use crate::transforms::samplify::SampleInfo;
 use crate::util::smtsolver::{FreshSolver, SmtSolverResponse};
@@ -130,6 +131,8 @@ pub struct LockstepOptions<'a> {
     /// layout's prefix for a Domino listing.
     pub out_dir: &'a Path,
     pub layout: Layout,
+    /// Where the `smt/` file of each terminal query goes: `smt/<J>/<query>.smt2`.
+    pub smt: Option<&'a SmtWriter>,
 }
 
 /// Called in depth-first order while [`run_lockstep`] runs. Every method has a
@@ -1222,7 +1225,15 @@ impl<'a, S: FreshSolver> Engine<'_, 'a, S> {
         let terms = self.terms;
         // unconditional: `unsat` means the pair cannot happen, which is not
         // the same as verified
-        if pair_infeasible(&*self.solver)? {
+        let out = PairOut {
+            out_dir: self.opts.out_dir,
+            layout: self.opts.layout,
+            smt: match self.opts.smt {
+                Some(writer) => writer.pair(id.to_string(), format!("joint path {id}")),
+                None => PairFiles::none(),
+            },
+        };
+        if pair_infeasible(&*self.solver, &out.smt)? {
             return Ok(terms
                 .claims
                 .iter()
@@ -1243,8 +1254,7 @@ impl<'a, S: FreshSolver> Engine<'_, 'a, S> {
                     &mut *self.solver,
                     claim,
                     aborts,
-                    self.opts.out_dir,
-                    self.opts.layout,
+                    &out,
                     &format!("{id}.{}", claim.name),
                     &mut queries,
                 )

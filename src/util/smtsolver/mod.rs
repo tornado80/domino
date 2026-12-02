@@ -13,7 +13,7 @@ pub mod process;
 pub mod cvc5lib;
 
 pub use error::{Error, Result};
-pub use recording::{FreshSolver, RecordingSolver};
+pub use recording::{FreshSolver, LiveStack, RecordingSolver};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SmtSolverResponse {

@@ -2,7 +2,7 @@
 
 //! The artifacts of a lockstep run (story 23): the trace (schema 13), the summary (the joint
 //! tree as text, in the story-17 style), the concise stdout report, the viewer
-//! ([`crate::debug::lockstep_viewer`]), and the `smt/` files of the joint paths. On the
+//! ([`crate::debug::lockstep_viewer`]); the `smt/` files come from [`crate::debug::smtout`]. On the
 //! EasyCrypt listing they are `trace.json`, `summary.txt`, `index.html` and `smt/`; on the Domino
 //! listing each carries the strategy (`lockstep_trace.json`, …), so they can share a directory
 //! with the sequential debugger's (story 19, [`crate::debug::layout`]).
@@ -13,20 +13,17 @@
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde_derive::Serialize;
 
-use crate::debug::driver::{describe_unreachable, GoalBlock, StopReason, Verdict};
-use crate::debug::exec::TerminalPath;
-use crate::debug::layout::Layout;
+use crate::debug::driver::{describe_unreachable, StopReason, Verdict};
 use crate::debug::lockstep::{
     ChildOutcome, JointNode, JointTree, LockstepOutcome, PairRecord, SideStep, SideView, StuckPoint,
 };
 use crate::debug::lockstep_run::{ClaimStatus, LockstepMeta, LockstepRun, LockstepSummary};
 use crate::debug::lockstep_viewer;
 use crate::debug::report::format_elapsed;
-use crate::debug::smtout::SmtOut;
 
 /// What `trace.json` holds: the run's identity and listings, then the joint
 /// tree, the joint paths, the stuck points and the counts.
@@ -585,148 +582,5 @@ fn write_failing(s: &mut String, outcome: &LockstepOutcome) {
         if failing.len() > CAP {
             let _ = writeln!(s, "  … and {} more (see summary.txt)", failing.len() - CAP);
         }
-    }
-}
-
-// ---------------------------------------------------------------------------
-// smt/
-// ---------------------------------------------------------------------------
-
-/// Writes `smt/`: runnable cvc5 inputs for the joint paths, keyed by `J` id.
-///
-/// ```text
-/// smt/
-///   base.smt2     the base frame: declarations, game definitions, assumptions
-///   J3.smt2       joint path J3: base ++ both sides' paths ++ vacuity ++ each failing check
-/// ```
-///
-/// `cvc5 --lang smt2 smt/J3.smt2` reproduces the recorded verdicts: the first
-/// `(check-sat)` is the vacuity check (`unsat` means the path cannot happen),
-/// then one per failing check (`sat` means the check fails). Coverage is
-/// [`SmtOut`]: `failures` writes files for the failing joint paths, `all` for
-/// every one, `deltas` for every one without the base frame (reassemble with
-/// `cat smt/base.smt2 smt/J3.smt2 | cvc5 --lang smt2 -`).
-pub struct LockstepSmtWriter {
-    root: PathBuf,
-    /// `root` relative to the run's output directory.
-    rel: String,
-    mode: SmtOut,
-    header: String,
-    base_body: String,
-}
-
-impl LockstepSmtWriter {
-    pub fn new(
-        out_dir: &Path,
-        layout: Layout,
-        mode: SmtOut,
-        header: String,
-        base_frame_smt: &str,
-    ) -> std::io::Result<Self> {
-        let mut preamble = String::new();
-        if !base_frame_smt.contains(":incremental") && !base_frame_smt.contains("incremental true")
-        {
-            preamble.push_str("(set-option :incremental true)\n");
-        }
-        if !base_frame_smt.contains("produce-models") {
-            preamble.push_str("(set-option :produce-models true)\n");
-        }
-        let writer = Self {
-            root: layout.path(out_dir, "smt"),
-            rel: layout.rel("smt"),
-            mode,
-            header,
-            base_body: format!("{preamble}{base_frame_smt}\n"),
-        };
-        if !matches!(mode, SmtOut::None) {
-            std::fs::create_dir_all(&writer.root)?;
-            std::fs::write(writer.root.join("base.smt2"), &writer.base_body)?;
-        }
-        Ok(writer)
-    }
-
-    fn covers(&self, pair: &PairRecord) -> bool {
-        match self.mode {
-            SmtOut::None => false,
-            SmtOut::All | SmtOut::Deltas => true,
-            SmtOut::Failures => pair.has_failure(),
-        }
-    }
-
-    /// Write `smt/<J>.smt2` if the mode covers `pair`. `goals` are the negated
-    /// goals of the checks, `(name, smt)`, in the order the engine ran them.
-    pub fn write_pair(
-        &self,
-        pair: &PairRecord,
-        left: &TerminalPath,
-        right: &TerminalPath,
-        goals: &[GoalBlock],
-    ) -> std::io::Result<()> {
-        if !self.covers(pair) {
-            return Ok(());
-        }
-        let self_contained = !matches!(self.mode, SmtOut::Deltas);
-        let mut s = String::new();
-        s.push_str(&self.header);
-        let _ = writeln!(s, "; joint path {}", pair.id);
-        let recorded: Vec<String> = pair
-            .claims
-            .iter()
-            .map(|c| format!("{} {}", c.claim, c.verdict.slug()))
-            .collect();
-        let _ = writeln!(s, "; verdicts recorded: {}", recorded.join(", "));
-        if self_contained {
-            s.push_str("; run:  cvc5 --lang smt2 <this file>\n");
-        } else {
-            let _ = writeln!(
-                s,
-                "; run:  cat {rel}/base.smt2 {rel}/{}.smt2 | cvc5 --lang smt2 -",
-                pair.id,
-                rel = self.rel
-            );
-        }
-        s.push_str(
-            ";   first  (check-sat)  is the vacuity check   — `unsat` means the joint path cannot happen\n\
-             ;   then one (check-sat) per check that did not verify — `sat` means it FAILS\n\n",
-        );
-        if self_contained {
-            s.push_str(
-                "; ---- base frame -------------------------------------------------------\n",
-            );
-            s.push_str(&self.base_body);
-            s.push('\n');
-        }
-        for (name, path) in [("left", left), ("right", right)] {
-            let _ = writeln!(
-                s,
-                "; ---- {name} path ------------------------------------------------------"
-            );
-            for e in path
-                .decls
-                .iter()
-                .chain(&path.constraints)
-                .chain(std::iter::once(&path.return_constraint))
-            {
-                let _ = writeln!(s, "{e}");
-            }
-            s.push('\n');
-        }
-        s.push_str("; ---- vacuity ----------------------------------------------------------\n(check-sat)\n\n");
-
-        for goal in goals {
-            let Some(checked) = pair.claims.iter().find(|c| c.claim == goal.claim) else {
-                continue;
-            };
-            if matches!(self.mode, SmtOut::Failures) && !checked.verdict.is_failure() {
-                continue;
-            }
-            s.push_str(&goal.render(
-                &checked.verdict,
-                &checked.parts,
-                matches!(self.mode, SmtOut::Failures),
-            ));
-        }
-
-        std::fs::write(self.root.join(format!("{}.smt2", pair.id)), s)
     }
 }

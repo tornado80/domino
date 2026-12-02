@@ -72,10 +72,11 @@ All on hop 13 `Reveal` J6, cvc5 1.4.0, one process for each query. The lockstep 
 | 2 | 35 | Every terminal query runs on a fresh solver | `35-every-terminal-query-runs-on-a-fresh-solver.md` | — (34 makes it faster) |
 | 3 | 36 | One SMT file for each terminal query | `36-one-smt-file-for-each-terminal-query.md` | 35 |
 
-Stories 34 and 35 are done (implementation reports beside the stories).
+Stories 34, 35 and 36 are done (implementation reports beside the stories).
 
 Between 35 and 36, the old per-pair files are still written. They then disagree with the run more
-often, because the run is fresh and the files are not. Story 36 closes that window.
+often, because the run is fresh and the files are not. Story 36 closes that window. (Closed: since story 36 each terminal query has its own file, written from the
+recorder's live stack.)
 
 ## 5. Out of scope
 
@@ -119,8 +120,8 @@ often, because the run is fresh and the files are not. Story 36 closes that wind
       after, on the same machine, and written in story 35's report.
 - [ ] In `--smt all` mode on hop 13 `Reveal`, `cvc5 <file>` gives the answer in the header of
       every query file.
-- [ ] `docs/symbolic-execution-plan.md` or `00-overview.md` describes the exploration solver and the
-      fresh solver as built.
+- [x] `docs/symbolic-execution-plan.md` or `00-overview.md` describes the exploration solver and the
+      fresh solver as built. (`00-overview.md`, row **Solvers**, story 36.)
 
 ## 8. Complexity
 

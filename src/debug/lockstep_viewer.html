@@ -616,10 +616,12 @@ function pathTable(path, cut) {
 
 function verdictsBlock(pair) {
   const wrap = el("div");
-  const smtMode = T.options && T.options.smt;
-  const anyFailure = claimsOf(pair).map(c => c.verdict).concat(partsOf(pair).map(r => r.verdict))
-    .some(v => v.kind === "goal-fails" || v.kind === "inconclusive");
-  const smtOnDisk = smtMode === "all" || smtMode === "deltas" || ((smtMode == null || smtMode === "failures") && anyFailure);
+  // one `smt/` file for each terminal query (story 36): `smt/<J>/<claim>.smt2` for each goal
+  // that was asked; `failures` writes the failing and inconclusive ones only
+  const smtMode = (T.options && T.options.smt) || "failures";
+  const onDisk = v => smtMode !== "none" && (smtMode === "failures" ? failing(v) : failing(v) || verdictKind(v) === "verified");
+  const smtFiles = claimsOf(pair).filter(c => onDisk(c.verdict))
+    .map(c => `${T.smt_dir}/${pair.id}/${c.claim}.smt2`);
   wrap.appendChild(verdictsList(claimsOf(pair), T.goals.claims, {
     reason: v => reasonText(v, pair),
     modelLink: m => link(m, "model: " + m),
@@ -630,12 +632,12 @@ function verdictsBlock(pair) {
       `${pair.right.terminal.is_abort ? "right" : ""} aborts on this path; Domino's invariant verdict compares the states at the abort, ` +
       "which EasyCrypt's inv does not ask for."));
   }
-  if (smtOnDisk) {
+  smtFiles.forEach(path => {
     const r = el("div", "vrow");
     r.appendChild(el("span", "k", "runnable query"));
-    r.appendChild(link(`${T.smt_dir}/${pair.id}.smt2`, `${T.smt_dir}/${pair.id}.smt2`));
+    r.appendChild(link(path, path));
     wrap.appendChild(r);
-  }
+  });
   return wrap;
 }
 

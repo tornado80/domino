@@ -46,8 +46,8 @@ use crate::debug::claims::{
     no_dependency_claim, state_relation_parts, ClaimGoalView, ClaimQuery, ResolvedClaims,
 };
 use crate::debug::driver::{
-    equivalence_of, part_blocks, shared_base_frame, sites_view, ClaimInfo, DebugError, GoalBlock,
-    SiteView, StopReason, Unreachability, Verdict,
+    equivalence_of, shared_base_frame, sites_view, ClaimInfo, DebugError, SiteView, StopReason,
+    Unreachability, Verdict,
 };
 use crate::debug::exec::TerminalPath;
 pub use crate::debug::fold::FoldedListing;
@@ -58,11 +58,12 @@ use crate::debug::lockstep::{
     run_lockstep, ChildOutcome, LockstepObserver, LockstepOptions, LockstepOutcome, LockstepSide,
     LockstepTerms, PairRecord, Pairing, StuckPoint, EQUAL_OUTPUT,
 };
-use crate::debug::lockstep_report::{self, LockstepSmtWriter};
+use crate::debug::lockstep_report;
 use crate::debug::lockstep_viewer;
 use crate::debug::progress::{DebugEvent, DebugObserver};
 use crate::debug::render;
 use crate::debug::smtout::SmtOut;
+use crate::debug::smtout::SmtWriter;
 use crate::debug::sweep::{SweepEntry, Target};
 use crate::project::Project;
 use crate::theorem::{BuiltInFact, ClaimKind, ResolvedClaim, ResolvedDependency};
@@ -201,7 +202,7 @@ pub struct LockstepMeta {
     /// on the EasyCrypt one (story 19 §4.6).
     #[serde(skip)]
     pub layout: Layout,
-    /// `smt/`, relative to the output directory: the page links `<J>.smt2` under it.
+    /// `smt/`, relative to the output directory: the page links `<J>/<claim>.smt2` under it.
     pub smt_dir: String,
     pub options: LockstepOptionsView,
     /// The assumptions and definitions asserted once at solver level 0.
@@ -563,8 +564,6 @@ struct RunObserver<'a, 'o> {
     progress: &'a RefCell<&'o mut dyn DebugObserver>,
     meta: &'a LockstepMeta,
     out_dir: &'a Path,
-    smt: &'a LockstepSmtWriter,
-    goals: Vec<GoalBlock>,
     claims: &'a [ClaimInfo],
     throttle: FlushThrottle,
 }
@@ -594,11 +593,10 @@ impl LockstepObserver for RunObserver<'_, '_> {
         &mut self,
         outcome: &LockstepOutcome,
         pair: &PairRecord,
-        left: &TerminalPath,
-        right: &TerminalPath,
+        _left: &TerminalPath,
+        _right: &TerminalPath,
         elapsed: Duration,
     ) -> Result<(), DebugError> {
-        self.smt.write_pair(pair, left, right, &self.goals)?;
         self.progress
             .borrow_mut()
             .on_event(&DebugEvent::JointPairChecked {
@@ -830,19 +828,6 @@ where
         label: claim_label,
         ..
     } = claim_set.resolve(&eqctx, oracle)?;
-    let goal_blocks: Vec<GoalBlock> = claim_queries
-        .iter()
-        .map(|claim| GoalBlock {
-            claim: claim.name.clone(),
-            dependencies: claim
-                .dependencies
-                .iter()
-                .map(|(_, assertion)| assertion.to_string())
-                .collect(),
-            negated: claim.negated.to_string(),
-            parts: part_blocks(claim),
-        })
-        .collect();
 
     observer.on_event(&DebugEvent::Started {
         oracle,
@@ -888,7 +873,6 @@ where
         claims: claim_queries.iter().map(ClaimQuery::view).collect(),
     };
     let terms = lockstep_terms(&eqctx, oracle, claim_queries);
-    let goals = goal_blocks;
 
     let meta = LockstepMeta {
         schema: LOCKSTEP_TRACE_SCHEMA,
@@ -938,13 +922,7 @@ where
         meta.right_game,
         meta.oracle
     );
-    let smt_writer = LockstepSmtWriter::new(
-        &out_dir,
-        layout,
-        opts.smt_out,
-        smt_header,
-        &meta.base_frame_smt,
-    )?;
+    let smt_writer = SmtWriter::new(&out_dir, layout, opts.smt_out, smt_header)?;
 
     let mut solver = if opts.transcript {
         std::fs::create_dir_all(layout.path(&out_dir, ""))?;
@@ -981,13 +959,12 @@ where
         stop,
         out_dir: &out_dir,
         layout,
+        smt: Some(&smt_writer),
     };
     let mut run_observer = RunObserver {
         progress: &progress,
         meta: &meta,
         out_dir: &out_dir,
-        smt: &smt_writer,
-        goals,
         claims: &meta.claims,
         throttle: FlushThrottle::new(FLUSH_GAP, Instant::now()),
     };
@@ -1792,6 +1769,7 @@ mod tests {
                 stop: None,
                 out_dir: out.path(),
                 layout: Layout::Plain,
+                smt: None,
             },
             &mut recorder,
         )
@@ -2410,13 +2388,13 @@ mod tests {
         }
     }
 
-    /// The `smt/` file of a joint path is self-contained: `base ++ both paths`
-    /// answers the vacuity check, and each goal block its own check, as the run
-    /// recorded.
+    /// Story 36: with `--smt all`, every terminal query of a joint path has its own file
+    /// `smt/<J>/<query>.smt2`, with one `check-sat` and no `:incremental`; the file alone gives
+    /// the answer in its header, and a claim's file gives the answer of its verdict. With
+    /// `--smt deltas`, `base.smt2` followed by the file gives the same answers.
     #[test]
-    fn a_joint_path_smt_file_reproduces_the_recorded_verdicts() {
-        use crate::util::smtsolver::SmtSolverResponse;
-        use std::fmt::Write as _;
+    fn each_terminal_query_of_a_joint_path_has_a_file_that_gives_its_answer() {
+        use crate::debug::smtout::{query_files, replay, replay_after};
 
         for oracle in ["Split", "BadState", "AbortDiff"] {
             let out = tempfile::tempdir().unwrap();
@@ -2429,55 +2407,55 @@ mod tests {
                 Some(out.path().to_path_buf()),
             );
             let smt = out.path().join("lockstep/smt");
-            for pair in &run.outcome.pairs {
-                let text = std::fs::read_to_string(smt.join(format!("{}.smt2", pair.id))).unwrap();
-                let code: String = text
-                    .lines()
-                    .filter(|l| !l.trim_start().starts_with(';'))
-                    .fold(String::new(), |mut acc, l| {
-                        let _ = writeln!(acc, "{l}");
-                        acc
-                    });
-                // base frame and both paths, then `(check-sat)` for vacuity, then
-                // the goal blocks
-                let (paths, goals) = code.split_once("(check-sat)\n").unwrap();
-                let mut solver = Cvc5LibBackend::new(true, None).new_smtsolver().unwrap();
-                solver.write_str(paths).unwrap();
-                let vacuity = solver.check_sat().unwrap();
-                if matches!(equal_output(pair), Verdict::Unreachable { .. }) {
-                    assert_eq!(vacuity, SmtSolverResponse::Unsat, "{oracle} {}", pair.id);
-                    continue;
-                }
-                assert_ne!(vacuity, SmtSolverResponse::Unsat, "{oracle} {}", pair.id);
-                // replay the goal blocks line by line, as the run sent them
-                let mut answers = Vec::new();
-                for line in goals.lines() {
-                    match line.trim() {
-                        "(push 1)" => solver.push().unwrap(),
-                        "(pop 1)" => solver.pop().unwrap(),
-                        "(check-sat)" => answers.push(solver.check_sat().unwrap()),
-                        "(get-model)" | "" => {}
-                        _ => writeln!(solver, "{line}").unwrap(),
-                    }
-                }
-                let expected: Vec<SmtSolverResponse> = pair
-                    .claims
-                    .iter()
-                    .flat_map(|c| {
-                        std::iter::once(&c.verdict).chain(c.parts.iter().map(|p| &p.verdict))
-                    })
-                    .map(|v| match v {
-                        Verdict::Verified => SmtSolverResponse::Unsat,
-                        Verdict::GoalFails { .. } => SmtSolverResponse::Sat,
-                        // the file asserts the false `no-abort` before the goal (story 87)
-                        Verdict::Unreachable {
-                            reason: Unreachability::DependencyFalse { .. },
-                        } => SmtSolverResponse::Unsat,
-                        other => panic!("unexpected {other:?}"),
-                    })
-                    .collect();
-                assert_eq!(answers, expected, "{oracle} {}", pair.id);
+            let mut answers = std::collections::BTreeMap::new();
+            for file in query_files(&smt) {
+                let text = std::fs::read_to_string(&file).unwrap();
+                assert_eq!(text.matches("(check-sat)").count(), 1, "{}", file.display());
+                assert!(!text.contains("incremental"), "{}", file.display());
+                assert!(!text.contains("(push"), "{}", file.display());
+                let (got, recorded) = replay(&file);
+                assert_eq!(got, recorded, "{}", file.display());
+                let rel = file.strip_prefix(&smt).unwrap().to_path_buf();
+                answers.insert(rel, recorded);
             }
+            for pair in &run.outcome.pairs {
+                let dir = std::path::Path::new(&pair.id);
+                assert!(
+                    answers.contains_key(&dir.join("vacuity.smt2")),
+                    "{oracle} {}",
+                    pair.id
+                );
+                for claim in &pair.claims {
+                    let goal = answers.get(&dir.join(format!("{}.smt2", claim.claim)));
+                    let expected = match &claim.verdict {
+                        Verdict::Verified => Some("unsat"),
+                        Verdict::GoalFails { .. } => Some("sat"),
+                        // the vacuity or a dependency false on the terminals: no goal query
+                        Verdict::Unreachable { .. } => None,
+                        other => panic!("unexpected {other:?}"),
+                    };
+                    assert_eq!(goal.map(String::as_str), expected, "{oracle} {}", pair.id);
+                }
+            }
+
+            let deltas = tempfile::tempdir().unwrap();
+            run_rules_with(
+                oracle,
+                LockstepDebugOptions {
+                    smt_out: SmtOut::Deltas,
+                    ..LockstepDebugOptions::default()
+                },
+                Some(deltas.path().to_path_buf()),
+            );
+            let smt = deltas.path().join("lockstep/smt");
+            let base = std::fs::read_to_string(smt.join("base.smt2")).unwrap();
+            let mut delta_answers = std::collections::BTreeMap::new();
+            for file in query_files(&smt) {
+                let (got, recorded) = replay_after(&base, &file);
+                assert_eq!(got, recorded, "{}", file.display());
+                delta_answers.insert(file.strip_prefix(&smt).unwrap().to_path_buf(), got);
+            }
+            assert_eq!(delta_answers, answers, "{oracle}: deltas and all agree");
         }
     }
 
@@ -2674,9 +2652,27 @@ mod tests {
             .outcome
             .pairs
             .iter()
-            .map(|p| smt.join(format!("{}.smt2", p.id)).is_file())
+            .map(|p| smt.join(&p.id).is_dir())
             .collect();
         assert_eq!(present, [false, true, true, false]);
+        // only the failing claims' goals (and their parts) have a file
+        for pair in run
+            .outcome
+            .pairs
+            .iter()
+            .filter(|p| smt.join(&p.id).is_dir())
+        {
+            for claim in &pair.claims {
+                let file = smt.join(&pair.id).join(format!("{}.smt2", claim.claim));
+                assert_eq!(
+                    file.is_file(),
+                    claim.verdict.is_failure(),
+                    "{}",
+                    file.display()
+                );
+            }
+            assert!(!smt.join(&pair.id).join("vacuity.smt2").exists());
+        }
 
         let none = tempfile::tempdir().unwrap();
         run_rules_with(

@@ -20,6 +20,47 @@ pub trait FreshSolver: SmtSolver {
 
     /// A new solver, with the same options, holding the live stack as flat assertions.
     fn fresh(&self) -> Result<Self::Fresh>;
+
+    /// What [`FreshSolver::fresh`] loads, as text: the `smt/` query files are written from it.
+    fn live(&self) -> LiveStack<'_>;
+}
+
+/// The live stack of a [`RecordingSolver`]: the options set, and the text of each live frame
+/// (`frames[0]` is level 0, the base frame). It is exactly what [`FreshSolver::fresh`] loads.
+#[derive(Debug, Clone, Copy)]
+pub struct LiveStack<'a> {
+    pub options: &'a [(String, String)],
+    pub frames: &'a [String],
+}
+
+impl LiveStack<'_> {
+    /// The options as `set-option` commands, one per line.
+    pub fn options_text(&self) -> String {
+        self.options
+            .iter()
+            .map(|(key, value)| format!("(set-option :{key} {value})\n"))
+            .collect()
+    }
+
+    /// Level 0: the base frame.
+    pub fn base(&self) -> &str {
+        self.frames.first().map_or("", String::as_str)
+    }
+
+    /// Every live frame above level 0, flat (no `push`).
+    pub fn above_base(&self) -> String {
+        self.frames.iter().skip(1).map(String::as_str).collect()
+    }
+
+    /// The whole stack as one text: the options, then every live frame, flat.
+    pub fn text(&self) -> String {
+        format!(
+            "{}{}{}",
+            self.options_text(),
+            self.base(),
+            self.above_base()
+        )
+    }
 }
 
 /// Wraps the backend's solver, forwards every command to it, and records its live stack.
@@ -73,6 +114,13 @@ impl<B: SmtSolverBackend> FreshSolver for RecordingSolver<'_, B> {
             solver.write_str(frame)?;
         }
         Ok(solver)
+    }
+
+    fn live(&self) -> LiveStack<'_> {
+        LiveStack {
+            options: &self.options,
+            frames: &self.frames,
+        }
     }
 }
 
@@ -357,6 +405,26 @@ pub(crate) mod test {
         assert_eq!(explored.iter().filter(|c| **c == Command::Push).count(), 2);
         assert_eq!(explored.iter().filter(|c| **c == Command::Pop).count(), 1);
         assert!(!explored.contains(&Command::CheckSat));
+    }
+
+    #[test]
+    fn the_live_text_is_what_fresh_loads() {
+        let backend = LogBackend::default();
+        let mut solver = RecordingSolver::new(&backend).unwrap();
+        solver.set_option("tlimit-per", "5000").unwrap();
+        solver.write_smt(atom("a")).unwrap();
+        solver.push().unwrap();
+        solver.write_smt(atom("b")).unwrap();
+        solver.pop().unwrap();
+        solver.push().unwrap();
+        solver.write_smt(atom("c")).unwrap();
+
+        let live = solver.live();
+        assert_eq!(live.options_text(), "(set-option :tlimit-per 5000)\n");
+        assert_eq!(live.base(), "a\n");
+        assert_eq!(live.above_base(), "c\n");
+        assert_eq!(live.text(), "(set-option :tlimit-per 5000)\na\nc\n");
+        assert!(!live.text().contains("push"));
     }
 
     #[test]

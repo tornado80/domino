@@ -101,23 +101,23 @@ Prior art: Boogie `/proverLog:query-@PROC@.smt2` (one file for each verification
 
 ## 5. Tests first
 
-- [ ] Red: `--smt all` on a test project: every terminal query has its file, each with exactly
+- [x] Red: `--smt all` on a test project: every terminal query has its file, each with exactly
       one `check-sat` and no `:incremental`.
-- [ ] Replay: for every file of that run, `cvc5 <file>` gives the answer in its header
+- [x] Replay: for every file of that run, `cvc5 <file>` gives the answer in its header
       (`cvc5-lib` feature, or the process backend).
-- [ ] `failures` writes files only for the failing or inconclusive queries and their parts; `none`
+- [x] `failures` writes files only for the failing or inconclusive queries and their parts; `none`
       writes no `smt/`; `deltas` + `cat` gives the same answers as `all`.
-- [ ] Lockstep layout `smt/J<n>/<query>.smt2`; sequential layout `smt/<L>/<R>/<query>.smt2`.
-- [ ] The viewer links of a failing claim open its own file.
+- [x] Lockstep layout `smt/J<n>/<query>.smt2`; sequential layout `smt/<L>/<R>/<query>.smt2`.
+- [x] The viewer links of a failing claim open its own file.
 
 ## 6. Acceptance criteria
 
-- [ ] All tests of §5 green.
+- [x] All tests of §5 green.
 - [ ] Full4WHS hop 13 `Reveal`, `--smt all`, both strategies: `cvc5 <file>` gives the header's
       answer for every file. The J6 / 6.1 goal files of `dishonest-PRF-values` give `unsat`.
 - [ ] `easycrypt debug` (relational) on hop 13 writes the same layout.
 - [ ] CRAP gate of `implement` on the diff: no touched function over budget.
-- [ ] `cargo build/test/clippy --workspace`, with and without `--features cvc5-lib`: clean.
+- [x] `cargo build/test/clippy --workspace`, with and without `--features cvc5-lib`: clean.
 
 ## 7. How to verify
 

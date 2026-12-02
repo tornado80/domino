@@ -442,6 +442,16 @@ mod tests {
         assert!(!TEMPLATE.contains("h-opts"));
     }
 
+    /// Story 36: the verdicts link each claim's own query file, `smt/<J>/<claim>.smt2`, the
+    /// name the `smt/` writer gives a goal query.
+    #[test]
+    fn the_verdicts_link_each_claim_to_its_own_query_file() {
+        use crate::debug::smtout::QueryKind;
+        assert!(TEMPLATE.contains("`${T.smt_dir}/${pair.id}/${c.claim}.smt2`"));
+        assert!(!TEMPLATE.contains("`${T.smt_dir}/${pair.id}.smt2`"));
+        assert_eq!(QueryKind::Goal { claim: "c" }.file_name(), "c.smt2");
+    }
+
     #[test]
     fn rendering_is_a_pure_function_of_its_inputs() {
         let a = render_html("{}", &stuck_rollups(&outcome(), &claims()), false);

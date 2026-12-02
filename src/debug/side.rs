@@ -26,7 +26,7 @@ use std::ops::ControlFlow;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use crate::debug::claims::{check_claim, pair_infeasible, ClaimQuery, PairAborts};
+use crate::debug::claims::{check_claim, pair_infeasible, ClaimQuery, PairAborts, PairOut};
 use crate::debug::driver::{ClaimVerdict, DebugError, StopReason, Verdict};
 use crate::debug::exec::Side;
 use crate::debug::exec::{Head, SideExec, SidePos, Terminal};
@@ -36,6 +36,7 @@ use crate::debug::lockstep::{
     LockstepOutcome, LockstepSide, NodeKind, PairRecord, PairSide, SideStep, SideView,
     SolverAnswer,
 };
+use crate::debug::smtout::PairFiles;
 use crate::util::smtsolver::FreshSolver;
 use crate::writers::smt::exprs::{SmtAssert, SmtExpr, SmtNot};
 
@@ -284,7 +285,8 @@ impl<'a, S: FreshSolver> Walk<'_, 'a, S> {
             self.solver.write_smt(e.clone())?;
         }
         self.solver.write_smt(path.return_constraint.clone())?;
-        if pair_infeasible(&*self.solver)? {
+        // a one-sided run writes no `smt/` tree
+        if pair_infeasible(&*self.solver, &PairFiles::none())? {
             return Ok(self
                 .claims
                 .iter()
@@ -296,6 +298,11 @@ impl<'a, S: FreshSolver> Walk<'_, 'a, S> {
             right: false,
         };
         let mut queries = 0;
+        let out = PairOut {
+            out_dir: self.opts.out_dir,
+            layout: self.opts.layout,
+            smt: PairFiles::none(),
+        };
         self.claims
             .iter()
             .map(|claim| {
@@ -303,8 +310,7 @@ impl<'a, S: FreshSolver> Walk<'_, 'a, S> {
                     &mut *self.solver,
                     claim,
                     aborts,
-                    self.opts.out_dir,
-                    self.opts.layout,
+                    &out,
                     &format!("{id}.{}", claim.name),
                     &mut queries,
                 )

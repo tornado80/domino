@@ -834,13 +834,18 @@ const pathMeta = (steps, terminal) =>
 const smtMeta = (lp, rp) =>
   `${plural(lp.smt.length + (rp ? rp.smt.length : 0), "assertion")} + base frame`;
 
-// Does a self-contained `smt/<L>/<R>.smt2` exist for this pair?
-function smtOnDisk(rp) {
-  const mode = T.options && T.options.smt;
-  if (!mode || mode === "none" || !rp) return false;
-  if (mode === "all" || mode === "deltas") return true;
-  const k = verdictKind(rp.verdict);
-  return k === "goal-fails" || k === "inconclusive";
+// The `smt/` files of this pair's claim goals that are on disk (story 36): one file for each
+// terminal query, `sequential/smt/<L>/<R>/<claim>.smt2`. `failures` writes the failing and
+// inconclusive goals; `all` and `deltas` every goal that was asked.
+function smtFiles(lp, rp) {
+  const mode = (T.options && T.options.smt) || "failures";
+  if (mode === "none" || !rp) return [];
+  const dir = `sequential/smt/${lp.id}/${rp.id.split(".").pop()}`;
+  const failing = k => k === "goal-fails" || k === "inconclusive";
+  const asked = k => failing(k) || k === "verified";
+  return pairClaims(rp)
+    .filter(c => (mode === "failures" ? failing : asked)(verdictKind(c.verdict)))
+    .map(c => `${dir}/${c.claim}.smt2`);
 }
 
 // The runnable query for a pair: base frame, both path deltas, the vacuity
@@ -895,10 +900,13 @@ function copyBtn(label, getText) {
 function smtBlock(lp, rp) {
   const wrap = el("div");
   wrap.appendChild(copyBtn("Copy runnable query", () => pairQueryText(lp, rp)));
-  if (rp && smtOnDisk(rp)) {
-    wrap.appendChild(el("div", "assertion-note",
-      `also on disk: smt/${lp.id}/${rp.id.split(".").pop()}.smt2`));
-  }
+  smtFiles(lp, rp).forEach(path => {
+    const note = el("div", "assertion-note", "also on disk: ");
+    const a = el("a", null, path);
+    a.href = path;
+    note.appendChild(a);
+    wrap.appendChild(note);
+  });
   const base = el("details");
   base.appendChild(el("summary", null, "base frame (asserted once at level 0)"));
   base.appendChild((() => { const p = el("pre"); p.textContent = T.base_frame_smt || "(none)"; return p; })());
@@ -2153,6 +2161,18 @@ mod tests {
             serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
         assert_eq!(parsed["schema"], TRACE_SCHEMA);
         assert!(parsed["options"]["max_paths"].is_null());
+    }
+
+    /// Story 36: the pair pane links each claim's own query file,
+    /// `sequential/smt/<L>/<R>/<claim>.smt2`, the name the `smt/` writer gives a goal query.
+    #[test]
+    fn the_pair_pane_links_each_claim_to_its_own_query_file() {
+        use crate::debug::smtout::QueryKind;
+        assert!(
+            TEMPLATE.contains("const dir = `sequential/smt/${lp.id}/${rp.id.split(\".\").pop()}`;")
+        );
+        assert!(TEMPLATE.contains(".map(c => `${dir}/${c.claim}.smt2`)"));
+        assert_eq!(QueryKind::Goal { claim: "c" }.file_name(), "c.smt2");
     }
 
     #[test]

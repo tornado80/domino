@@ -16,18 +16,21 @@ pub(crate) enum ProgressMode {
     None,
 }
 
-/// Which per-path SMT files `domino debug` writes under `<out>/smt/` (story 11).
+/// Which SMT files `domino debug` writes under `<out>/smt/`: one file for each terminal query
+/// (the pair-vacuity check, a claim's goal, its dependency check, a part), with one
+/// `check-sat`, that gives the run's answer alone.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, clap::ValueEnum)]
 pub(crate) enum SmtOutArg {
     /// Write nothing — no `smt/` directory.
     None,
     /// Self-contained, directly runnable `.smt2` for each goal-fails /
-    /// inconclusive pair (the default).
+    /// inconclusive claim goal and its parts (the default).
     Failures,
-    /// Self-contained files for every explored pair (large — one copy of the
-    /// base frame per pair).
+    /// Self-contained files for every terminal query (large — one copy of the
+    /// base frame per query).
     All,
-    /// `base.smt2` plus the small per-path deltas only; reassemble with `cat`.
+    /// `base.smt2`, and for every terminal query what is above the base only;
+    /// reassemble with `cat smt/base.smt2 <query file>`.
     Deltas,
 }
 
