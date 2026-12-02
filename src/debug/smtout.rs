@@ -33,7 +33,6 @@
 //! writes `base.smt2` once.
 
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
 
 use serde_derive::Serialize;
 
@@ -178,7 +177,7 @@ pub struct SmtWriter {
     rel: String,
     mode: SmtOut,
     header: String,
-    base_written: OnceLock<()>,
+    base_written: std::sync::Mutex<bool>,
 }
 
 impl SmtWriter {
@@ -194,7 +193,7 @@ impl SmtWriter {
             rel: layout.rel("smt"),
             mode,
             header,
-            base_written: OnceLock::new(),
+            base_written: std::sync::Mutex::new(false),
         };
         if mode.writes_anything() {
             std::fs::create_dir_all(&writer.root)?;
@@ -214,14 +213,15 @@ impl SmtWriter {
 
     /// `smt/base.smt2`: level 0 of the stack, once.
     fn write_base(&self, live: &LiveStack<'_>) -> std::io::Result<()> {
-        if self.base_written.get().is_some() {
+        let mut written = self.base_written.lock().unwrap_or_else(|e| e.into_inner());
+        if *written {
             return Ok(());
         }
         let mut s = self.header.clone();
         s.push_str("; level 0 of the stack: the options and the base frame\n\n");
         s.push_str(&level_zero(live));
         std::fs::write(self.root.join("base.smt2"), s)?;
-        let _ = self.base_written.set(());
+        *written = true;
         Ok(())
     }
 }
