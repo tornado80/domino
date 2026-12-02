@@ -207,6 +207,45 @@ Domino's prediction goes first. On the router's tail `if (ec_result = None)`, wh
 terminal is an abort, `rcondt` goes first. Everywhere else `rcondf` goes first. If neither is
 accepted, the stage stops and `auto`'s `wp` takes that `if` into the formula.
 
+**Why the leaf decides `if`s at all.** At a leaf, Domino has already followed one joint path to a
+pair of terminals. The `if`s still in the programs are mostly **exit guards** (`CONTEXT.md`):
+branches that exist only because an EasyCrypt procedure has a single exit point. Examples are
+`if (!ec_done) { … }` around code after a `return`, and the router's tail
+`if (ec_result = None) { abort_flag <- true; }`. On this path each guard has one known outcome.
+Deciding it with `rcondt`/`rcondf` removes the branch. If `auto`'s `wp` took the guard instead,
+it would leave an `if … then … else …` in the formula, and the formula would have both outcomes
+to prove.
+
+**The predicted order: `exit_decisions`.** `exit_decisions(cond, aborts)`
+([driver.rs](../src/easycrypt/tactics/driver.rs)) gives the two decisions for an `if` whose
+printed condition is `cond`, in the order to try them. `aborts` says whether that side's
+terminal is an abort. It comes from the terminal pair's record (`terminal.is_abort` of the left
+or right side), and it is `None` when there is no pair.
+
+| Condition (leading `(` and spaces ignored) | `aborts` | Order | Reason |
+|---|---|---|---|
+| Starts with `ec_result = None` (router tail) | `Some(true)` | `rcondt`, `rcondf` | An abort leaves `ec_result` at `None`, so the abort branch runs |
+| Starts with `ec_result = None` | `Some(false)` | `rcondf`, `rcondt` | A `return` set `ec_result <- Some v`, so the branch is skipped |
+| `!ec_done` (done-flag guard) | any | `rcondf`, `rcondt` | The guard comes after the side's terminal, which set `ec_done <- true` |
+| Anything else, or `aborts = None` | any | `rcondf`, `rcondt` | No prediction: the default |
+
+The function only orders the two decisions. It never drops one, so a wrong prediction costs one
+refused sentence and is never a wrong proof. Each sentence is checked by EasyCrypt. A decision
+counts as taken only if `1: by auto.` closed its side goal (the condition does or does not hold
+at that point), so the goal count stays the same and the front goal is still a program goal.
+Anything else is undone, and the other decision is tried.
+
+**The loop** (`decide_exit_path`). At each step the prover takes the first `if` of side 1. If
+side 1 has none, it takes the first `if` of side 2. It decides that `if` with the two decisions
+in `exit_decisions` order. The loop stops at the first `if` that neither decision takes, or after
+as many decisions as the goal had top-level `if`s when the stage began. An `rcondt` can bring
+nested `if`s to the top level. Those count against the same bound, and what is left goes to
+`wp`.
+
+The reduction walk uses the same function for its `ExitGuards` shape (§10.1), always with
+`aborts = None` (so `rcondf` first). There, each decision is tried with two closers, `/>` and
+`/#`, and side 2 tries side 1's decision first.
+
 ### 6.2 Reduce to a formula
 
 - `auto => &1 &2 hpre.` for an oracle lemma.
@@ -563,7 +602,7 @@ walk(path):
             walk(path)
 
         ExitGuards →                               -- both heads are exit guards
-            [a, b] := exit_decisions(cond of side 1)
+            [a, b] := exit_decisions(cond of side 1, no terminal)   -- §6.1: rcondf first
             side 1: for (d, close) in [(a, />), (b, />), (a, /#), (b, /#)]:
                 accepted "d{1} ^if; 1: auto => close." → left := d, next side
             side 2 repeats the left decision (both sides run the same code):
