@@ -139,7 +139,7 @@ report, and the owner decides on a follow-up story for parallel fresh queries.
 ## 6. Acceptance criteria
 
 - [ ] All tests of §5 green.
-- [ ] Full4WHS hop 13 `Reveal`: `dishonest-PRF-values` for `H7_1_1_0` and `H7_1_1_1` is
+- [x] Full4WHS hop 13 `Reveal`: `dishonest-PRF-values` for `H7_1_1_0` and `H7_1_1_1` is
       **verified** on J6 (lockstep) and 6.1 (sequential), in single-claim and all-claims runs.
 - [ ] No verdict of the 13 oracles of hop 13 (both strategies) goes from verified to another verdict.
       `easycrypt debug` (relational, `--game H7`) gives the same or better verdicts, and
@@ -152,7 +152,7 @@ report, and the owner decides on a follow-up story for parallel fresh queries.
 ## 7. How to verify
 
 ```bash
-cd ~/Research/ec4whs/4WHS
+cd ~/ec4whs/4WHS-prf-mac
 $D debug --theorem Full4WHS --gamehop 13 --oracle Reveal              # 6.1: both verified
 $D debug --theorem Full4WHS --gamehop 13 --oracle Reveal --lockstep   # J6: both verified
 time $D debug --theorem Full4WHS --gamehop 13                          # compare with before

@@ -122,7 +122,7 @@ Prior art: Boogie `/proverLog:query-@PROC@.smt2` (one file for each verification
 ## 7. How to verify
 
 ```bash
-cd ~/Research/ec4whs/4WHS
+cd ~/ec4whs/4WHS-prf-mac
 $D debug --theorem Full4WHS --gamehop 13 --oracle Reveal --lockstep --smt all
 for f in _build/debug/Full4WHS/H7_1_1_0-H7_1_1_1/Reveal/!all-claims!/smt/J*/*.smt2; do
   echo "$f $(cvc5 --lang smt2 "$f" | head -1) $(grep -m1 '; answer' "$f")"

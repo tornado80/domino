@@ -110,7 +110,7 @@ recorder's live stack.)
 ## 7. Done when
 
 - [ ] Stories 34–36 are done, each with its implementation report.
-- [ ] On hop 13 `Reveal`, `dishonest-PRF-values` for both games is verified on J6 / 6.1 in
+- [x] On hop 13 `Reveal`, `dishonest-PRF-values` for both games is verified on J6 / 6.1 in
       single-claim, all-claims and lockstep runs, on the Domino listing.
 - [ ] No verdict of the 13 oracles of hop 13 (both strategies) goes from verified to another
       verdict. `easycrypt debug` (relational, `--game H7`) and `easycrypt prove` on Full4WHS give

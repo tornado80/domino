@@ -82,10 +82,21 @@ functions are straight-line or one loop.
   not written: no small fixture reproduces the pollution, as §5 allows. The mechanism is carried by
   the counting tests; the existing `a_single_claim_run_is_the_all_claim_run_with_its_dependencies_moved_to_the_frame`
   still passes. The hop-13 check of §7 is the regression and must be run by hand.
-- **Full4WHS hop 13 not run** (the J6 / 6.1 verdicts, the 13 oracles, `easycrypt debug`,
-  `easycrypt prove`) and **the time ratios of §3.4 not measured**: large-project runs are out of
-  bounds for this session. Those acceptance criteria stay unticked; run §7 of the story by hand
-  and add the numbers here.
+- **Full4WHS hop 13 `Reveal`, J6 / 6.1: fixed** (run 2026-12-03 on `~/ec4whs/4WHS-prf-mac`,
+  release build of `cea567ff`). `dishonest-PRF-values` for `H7_1_1_0` and `H7_1_1_1` is
+  **verified** on 6.1 (sequential) and J6 (lockstep), in all-claims and single-claim (`--claim`)
+  runs:
+
+  | Run | 6.1 / J6 | All pairs | Wall time |
+  |---|---|---|---|
+  | all-claims, sequential | 6.1 verified (1.95 s) | 10 verified, 0 goal-fails, 0 inconclusive | 14.2 s |
+  | all-claims, `--lockstep` | J6: every claim verified (1.71 s) | J5–J7 verified, the rest unreachable | 21.3 s |
+  | `--claim …!H7_1_1_0!`, sequential / lockstep | verified (0.32 s / 0.46 s) | | |
+  | `--claim …!H7_1_1_1!`, sequential / lockstep | verified (0.56 s / 0.67 s) | | |
+
+  The criterion is ticked. Still not run: the 13 oracles of hop 13 (both strategies),
+  `easycrypt debug`, `easycrypt prove`, and **the time ratios of §3.4** (no before-timing taken).
+  Those criteria stay unticked.
 - The pair-vacuity check in the lockstep and one-sided engines is not counted in any query counter
   (as before). In the sequential driver it is still counted under `exploration`, although it now
   runs on a fresh solver.

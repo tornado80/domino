@@ -115,7 +115,7 @@ verdict. A test covers it (§5).
 ## 7. How to verify
 
 ```bash
-cd ~/Research/ec4whs/4WHS
+cd ~/ec4whs/4WHS-prf-mac
 $D debug --theorem Full4WHS --gamehop 13 --oracle Reveal --transcript
 grep -c '(define-fun <oracle-' _build/debug/Full4WHS/H7_1_1_0-H7_1_1_1/Reveal/!all-claims!/transcript.smt2   # 0
 $D prove --theorem Full4WHS --gamehop 13 --transcript   # SMT unchanged
