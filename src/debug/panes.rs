@@ -68,7 +68,7 @@ header .sub { font-size: 12px; }
 ///
 /// `Panes.init(root, { key, main, dock })` builds the layout in `root` once. `main` lists the
 /// panes of the main row from left to right, each `{ id, title, el, canClose }`; the first one
-/// is the tree and cannot close or collapse away from the Focus tree button. `dock` lists the
+/// is the tree: it does not close or collapse. `dock` lists the
 /// dock tabs, each `{ id, title, el }`. `key` names the stored layout, one for each viewer.
 /// `Panes.show(id)` brings a pane or a dock tab forward: it opens, expands and selects it.
 /// `Panes.onLayout(fn)` calls `fn()` after each change of the layout (story 44 places its
@@ -80,20 +80,24 @@ pub(crate) const PANES_JS: &str = r##"const Panes = (() => {
   const load = () => { try { return JSON.parse(localStorage.getItem(K)) || {}; } catch (e) { return {}; } };
   const btn = (text, title, fn) => { const b = el("button", null, text); b.type = "button"; b.title = title; b.onclick = fn; return b; };
   function changed() { save(); render(); hooks.forEach(f => f()); }
+  // The sizes only: a splitter that is dragged keeps its pointer capture.
+  function sizes() {
+    panes.forEach(p => { p.box.style.flex = `${S.size[p.id] || 1} 1 0`; });
+    root.style.setProperty("--dock", `${S.dockSize * 100}%`);
+  }
   function render() {
     panes.forEach(p => {
       const st = S.state[p.id] || "open";
       p.box.classList.toggle("collapsed", st === "collapsed");
       p.box.classList.toggle("pm-closed", st === "closed");
-      p.box.style.flex = `${S.size[p.id] || 1} 1 0`;
     });
+    sizes();
     main.querySelectorAll(".pm-split").forEach(s => s.remove());
     const open = panes.filter(p => (S.state[p.id] || "open") === "open");
     open.slice(1).forEach((p, i) => main.insertBefore(splitter("col", open[i], p), p.box));
     tabs.forEach(t => { t.btn.classList.toggle("on", t.id === S.tab); t.el.style.display = t.id === S.tab ? "" : "none"; });
     dock.classList.toggle("collapsed", S.dock === "collapsed");
     root.querySelector(".pm-split.row").style.display = S.dock === "collapsed" ? "none" : "";
-    root.style.setProperty("--dock", `${S.dockSize * 100}%`);
     menu();
   }
   function menu() {
@@ -120,7 +124,7 @@ pub(crate) const PANES_JS: &str = r##"const Panes = (() => {
         const now = axis === "col" ? m.clientX : m.clientY;
         move(now - at);
         at = now;
-        render();
+        sizes();
       };
       bar.onpointerup = () => { bar.onpointermove = null; changed(); };
     };
@@ -128,9 +132,11 @@ pub(crate) const PANES_JS: &str = r##"const Panes = (() => {
     bar.onkeydown = e => { if (steps[e.key]) { e.preventDefault(); move(steps[e.key]); changed(); } };
     return bar;
   }
-  // Move `d` pixels from pane `b` to pane `a`; each keeps at least 60 pixels.
+  // Move `d` pixels from pane `b` to pane `a`; each keeps at least 60 pixels when the two
+  // have 120 pixels or more together.
   function resize(a, b, d) {
     const wa = a.box.offsetWidth, wb = b.box.offsetWidth, sum = (S.size[a.id] || 1) + (S.size[b.id] || 1);
+    if (wa + wb < 120) return;
     const na = Math.min(wa + wb - 60, Math.max(60, wa + d));
     S.size[a.id] = Math.round(sum * na / (wa + wb) * 1000) / 1000;
     S.size[b.id] = Math.round((sum - S.size[a.id]) * 1000) / 1000;
@@ -142,7 +148,7 @@ pub(crate) const PANES_JS: &str = r##"const Panes = (() => {
     const title = el("span", "pm-title", p.title);
     title.onclick = () => { if (S.state[p.id] === "collapsed") { S.state[p.id] = "open"; changed(); } };
     head.appendChild(title);
-    head.appendChild(btn("–", `collapse ${p.title}`, () => { S.state[p.id] = "collapsed"; changed(); }));
+    if (i) head.appendChild(btn("–", `collapse ${p.title}`, () => { S.state[p.id] = "collapsed"; changed(); }));
     if (p.canClose && i) head.appendChild(btn("×", `close ${p.title}`, () => { S.state[p.id] = "closed"; changed(); }));
     const body = el("div", "pm-body");
     body.appendChild(p.el);
@@ -164,7 +170,15 @@ pub(crate) const PANES_JS: &str = r##"const Panes = (() => {
     root = at;
     K = "domino.panes." + spec.key;
     const s = load();
-    S = { size: s.size || {}, state: s.state || {}, dock: s.dock === "collapsed" ? "collapsed" : "open",
+    // Keep only what is valid for the panes of this page: a stored value can be from an older page.
+    const size = {}, state = {};
+    spec.main.forEach((p, i) => {
+      const w = Number((s.size || {})[p.id]);
+      if (w > 0 && w < 100) size[p.id] = w;
+      const st = (s.state || {})[p.id];
+      if (i && (st === "collapsed" || (st === "closed" && p.canClose))) state[p.id] = st;
+    });
+    S = { size, state, dock: s.dock === "collapsed" ? "collapsed" : "open",
       dockSize: s.dockSize >= 0.1 && s.dockSize <= 0.85 ? s.dockSize : 0.35,
       tab: spec.dock.some(t => t.id === s.tab) ? s.tab : spec.dock[0].id };
     const bar = el("div", "pm-bar");
@@ -208,7 +222,7 @@ pub(crate) const INVARIANTS_JS: &str = r##"function invMark(pathId, onOpen) {
   const b = el("button", "invmark " + (m.goal_fails ? "fail" : "amber"),
     m.goal_fails ? `✗${m.goal_fails}` : `?${m.inconclusive}`);
   b.type = "button";
-  b.title = `${m.goal_fails} invariant checks fail, ${m.inconclusive} inconclusive: show them`;
+  b.title = `invariant checks: ${m.goal_fails} fail, ${m.inconclusive} inconclusive. Click to show them.`;
   b.onclick = e => { e.stopPropagation(); onOpen(); };
   return b;
 }
@@ -222,7 +236,7 @@ function renderInvariants(box, filter, onPick) {
     f.appendChild(all);
     box.appendChild(f);
   }
-  if (!rows.length) box.appendChild(el("div", "empty", "No invariant check in this run."));
+  if (!rows.length) box.appendChild(el("div", "empty", filter ? "No invariant fails on this path." : "No invariant check in this run."));
   rows.forEach(r => {
     const d = el("div", "inv-row");
     d.append(el("span", "inv-name", r.name), el("span", "inv-owner", ` · ${r.owner} · `));

@@ -131,8 +131,8 @@ pub fn stuck_rollups(outcome: &LockstepOutcome, claims: &[ClaimInfo]) -> Vec<Stu
         .collect()
 }
 
-/// The tree marks and the *Invariants* tab of a lockstep or one-sided run: one entry for each
-/// joint path, by its id `J<n>`.
+/// The tree marks and the *Invariants* tab of a lockstep or one-sided run. A mark is keyed by
+/// the joint path id `J<n>`; only a path with a failing or inconclusive check has one.
 pub fn invariant_view(outcome: &LockstepOutcome, meta: &LockstepMeta) -> InvariantView {
     let source = if meta.one_sided {
         InvariantSource::OneSided {
@@ -162,7 +162,8 @@ pub fn render_html(
     live: bool,
 ) -> String {
     let rollups_json = serde_json::to_string(rollups).unwrap_or_else(|_| "[]".to_string());
-    let invariants_json = serde_json::to_string(invariants).unwrap_or_else(|_| "{}".to_string());
+    let invariants_json = serde_json::to_string(invariants)
+        .unwrap_or_else(|_| r#"{"marks":{},"invariants":[]}"#.to_string());
     // Every `<` in valid JSON is inside a string literal, so escaping it keeps
     // the JSON identical while making a `</script>` breakout impossible.
     let escape = |json: &str| json.replace('<', "\\u003c");

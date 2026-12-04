@@ -33,7 +33,7 @@ After this epic:
 | 4 | 40 | The debugger checks subgame invariants on the subgame's entry points | `40-debug-subgame-invariants.md` | 37 | Done |
 | 5 | 41 | `--game C --package inst`, claim names and the assumption set | `41-game-package-and-claim-names.md` | 40 | Done |
 | 6 | 42 | No braces around an inlined call in the debugger listing | `42-no-braces-around-an-inlined-call.md` | — | Done |
-| 7 | 43 | The pane manager: tree, two programs and a helper dock | `43-the-pane-manager.md` | — | Open |
+| 7 | 43 | The pane manager: tree, two programs and a helper dock | `43-the-pane-manager.md` | — | Done |
 | 8 | 44 | The two programs scroll together through anchors | `44-linked-scrolling.md` | 43 | Open |
 
 37 goes first. 38 and 40 can then go in any order. 42 and 43 do not depend on the type work and

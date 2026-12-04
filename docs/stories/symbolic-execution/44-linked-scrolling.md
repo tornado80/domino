@@ -47,3 +47,23 @@ terminals.
   the field `InlStmt::Call::close_line` is the frame's own closing line (`end_…:` or the
   EasyCrypt result line), `None` for a frame with no early return.
 - The EasyCrypt listing and the lockstep labels did not change.
+
+## 6. Inherited from story 43
+
+- The pane manager is `src/debug/panes.rs`: `PANES_CSS`, `PANES_JS` (spliced at `__PANES_CSS__`
+  and `__PANES_JS__` in both viewers) and `INVARIANTS_JS`. The old `GRID_CSS`, `initGrid` and
+  `bindSplitter` are gone. The listing styles are `LISTING_CSS` in `src/debug/report.rs`.
+- The JS interface: `Panes.init(root, { key, main, dock })` (once, by the viewer),
+  `Panes.show(id)` (open a pane or select a dock tab) and `Panes.onLayout(fn)`: `fn()` runs after
+  each layout change (collapse, close, open, splitter move, dock change). Register the anchor
+  re-placement there. No hook runs on a selection or on a scroll: bind the scroll handlers on
+  `listings.left.pre` and `listings.right.pre` (the scrolling `<pre>` of each program pane).
+- The program panes have the ids `left` and `right`. A one-sided run registers only `left`, and
+  the page removes `#cell-right`. A closed or collapsed program pane has a zero-height or hidden
+  `pre`: the scroll link must do nothing then.
+- The layout is in `localStorage` under `domino.panes.sequential`, `domino.panes.lockstep` or
+  `domino.panes.side`. The location hash keeps only the selection and the scroll offsets
+  (`ls`, `rs`, and `ts`, `ds` in the lockstep viewer); `gc` and `gr` are gone. A *link* toggle
+  is a viewer choice, not layout state: keep it out of `Panes`.
+- The browser check used headless Chrome (`google-chrome --headless=new --dump-dom`) with a probe
+  script spliced into a copy of the page; `node` is not installed on this machine.

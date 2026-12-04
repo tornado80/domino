@@ -462,7 +462,9 @@ fn write_pair_block(s: &mut String, heading: &str, entries: &[(String, String, O
     }
 }
 
-/// The tree marks and the *Invariants* tab of `run`: one entry for each right path.
+/// The tree marks and the *Invariants* tab of `run`. A mark is keyed by the right path id;
+/// only a path with a failing or inconclusive check has one. A single-claim run records no
+/// claim list, so its one claim stands for the pair verdict.
 fn invariant_view(run: &DebugRun) -> InvariantView {
     let single: Vec<(String, Vec<ClaimVerdict>)> = run
         .left_paths

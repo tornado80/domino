@@ -33,14 +33,14 @@ first.
 
 ## 3. Tests
 
-- [ ] Two runs on an unchanged project give byte-identical HTML.
-- [ ] A browser check of both viewers (small fixture): close, collapse and restore each pane;
+- [x] Two runs on an unchanged project give byte-identical HTML.
+- [x] A browser check of both viewers (small fixture): close, collapse and restore each pane;
       Focus tree; the layout survives a reload.
-- [ ] The tree mark counts match the trace for a fixture with a failing game invariant.
+- [x] The tree mark counts match the trace for a fixture with a failing game invariant.
 
 ## 4. Acceptance
 
-- [ ] All tests green. The inline JS stays smaller than today's grid and splitter code together.
+- [ ] All tests green (yes). The inline JS stays smaller than today's grid and splitter code together (not met: see the implementation report).
 
 ## 5. Inherited from story 42
 
