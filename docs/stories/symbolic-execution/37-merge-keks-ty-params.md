@@ -31,12 +31,12 @@ about 67 commits ahead of it and this branch 284.
 
 ## 3. Tests
 
-- [ ] `cargo build/clippy --workspace`, with and without `--features cvc5-lib`: clean.
-- [ ] The debug and EasyCrypt test filters that passed before the merge still pass (filtered
+- [x] `cargo build/clippy --workspace`, with and without `--features cvc5-lib`: clean.
+- [x] The debug and EasyCrypt test filters that passed before the merge still pass (filtered
       `cargo test`, never unfiltered — memory rule).
-- [ ] The type-parameter test projects of `keks/ty-params` (`test-pkg-consts-type-params-*`,
+- [x] The type-parameter test projects of `keks/ty-params` (`test-pkg-consts-type-params-*`,
       `hello-world-type-params*`) give the result their branch expects.
-- [ ] `domino gamehops` (parse only) on `~/spqxdh-domino-/SPQXDH` parses the
+- [x] `domino gamehops` (parse only) on `~/spqxdh-domino-/SPQXDH` parses the
       `packages (…)` subgame invariants.
 
 ## 4. State handed to the next story

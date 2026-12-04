@@ -7,6 +7,21 @@
 
 ---
 
+## 0. Inherited from story 37
+
+- The merged tip of `domino-repo/keks/ty-params` is `7c2b6d46`. Take later commits of that branch
+  only by `git cherry-pick -x` (ADR 0027).
+- Prove and debug use this branch's `EquivalenceContext` and `verify_fn.rs`. The keks `verify/`
+  modules are not in the tree. Copies: `git show 7c2b6d46:<path>`.
+- `GameInstanceContext::new(game_inst, &SampleInfo)` holds the sample info, not `GameAux`.
+- Sort names are mangled by params and types (packages, game consts, game state). The base
+  declarations (`writers/smt/contexts/mod.rs`, `Sorts`) declare a type parameter as a
+  `declare-sort` and keep the order of first use.
+- `UserDefinedType::CallRecord` is the call record of ADR 0017. It is not a type parameter.
+- The lockstep fingerprint changed (`d108b3f1…`); records made before story 37 are stale.
+- The `--package` and `--game` CLI semantics are still this branch's (`crates/domino/src/cli.rs`).
+  The keks CLI (`project/configuration.rs`, `Wildcard`) is not taken.
+
 ## 1. Why this story exists
 
 A package invariant has two meanings: for the template, with open calls (this branch), and in

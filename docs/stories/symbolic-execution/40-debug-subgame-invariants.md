@@ -7,6 +7,28 @@
 
 ---
 
+## 0. Inherited from story 37
+
+- The merged tip of `domino-repo/keks/ty-params` is `7c2b6d46`. Take later commits of that branch
+  only by `git cherry-pick -x` (ADR 0027).
+- Prove and debug use this branch's `EquivalenceContext` and `verify_fn.rs`. The keks `verify/`
+  modules are not in the tree. Copies: `git show 7c2b6d46:<path>`.
+- `GameInstanceContext::new(game_inst, &SampleInfo)` holds the sample info, not `GameAux`.
+- Sort names are mangled by params and types (packages, game consts, game state). The base
+  declarations (`writers/smt/contexts/mod.rs`, `Sorts`) declare a type parameter as a
+  `declare-sort` and keep the order of first use.
+- `UserDefinedType::CallRecord` is the call record of ADR 0017. It is not a type parameter.
+- The lockstep fingerprint changed (`d108b3f1…`); records made before story 37 are stale.
+- `subgame_exports` is not in the tree. Take it from
+  `git show 7c2b6d46:src/gamehops/equivalence/verify/gameinvariant.rs`.
+- Now, prove and debug treat `SmtStatementKind::SubGameInvariant` like a game invariant: it is
+  checked on every oracle of the composition (`contexts/equivalence/emit.rs`, the `SubGameInvariant`
+  arms; `gamehops/equivalence/claims.rs`). This story replaces that with the entry points.
+- The parser keeps the package list: `smtrewrite.rs` `handle_define_subgame_invariant`, test
+  `subgame_invariant_tests::a_subgame_invariant_keeps_its_package_list`.
+- An invariant named as a dependency no longer hits `unreachable!("Not a valid dependency")`;
+  that text is not in the tree.
+
 ## 1. Why this story exists
 
 After story 37, `prove` knows `(define-game-invariant <name> packages (<inst> …) <body>)`. It
