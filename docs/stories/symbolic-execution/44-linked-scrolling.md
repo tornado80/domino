@@ -28,14 +28,14 @@ terminals.
 
 ## 3. Tests
 
-- [ ] Unit test of `partnerOffset` (a node or a Rust-embedded JS test, whichever the viewers
+- [x] Unit test of `partnerOffset` (a node or a Rust-embedded JS test, whichever the viewers
       already use): positions on anchors map exactly; positions between anchors interpolate.
-- [ ] A browser check on a lockstep fixture with a long one-sided block: matched pairs are level
+- [x] A browser check on a lockstep fixture with a long one-sided block: matched pairs are level
       when they pass.
 
 ## 4. Acceptance
 
-- [ ] All tests green.
+- [x] All tests green.
 
 ## 5. Inherited from story 42
 

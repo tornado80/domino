@@ -4,6 +4,7 @@
 **Branch:** `amir/easycrypt-export`
 **Decisions:** owner's grilling session of 2026-12-04, Questions 1 to 13. ADRs 0026 to 0030.
 **Effort:** L.
+**Status:** Done. All stories (37 to 44) are done.
 
 ---
 
@@ -34,7 +35,7 @@ After this epic:
 | 5 | 41 | `--game C --package inst`, claim names and the assumption set | `41-game-package-and-claim-names.md` | 40 | Done |
 | 6 | 42 | No braces around an inlined call in the debugger listing | `42-no-braces-around-an-inlined-call.md` | — | Done |
 | 7 | 43 | The pane manager: tree, two programs and a helper dock | `43-the-pane-manager.md` | — | Done |
-| 8 | 44 | The two programs scroll together through anchors | `44-linked-scrolling.md` | 43 | Open |
+| 8 | 44 | The two programs scroll together through anchors | `44-linked-scrolling.md` | 43 | Done |
 
 37 goes first. 38 and 40 can then go in any order. 42 and 43 do not depend on the type work and
 can go at any time.
