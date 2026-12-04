@@ -392,85 +392,14 @@ pub fn handle_expression(
 ) -> Result<Expression, ParseExpressionError> {
     let span = ast.as_span();
     let kind = match ast.as_rule() {
-        Rule::expr_add => {
-            if let Some(ty_expect) = expected_type {
-                if !ty_expect.kind().is_integer() {
-                    return Err(TypeMismatchError {
-                        at: (span.start()..span.end()).into(),
-                        expected: ty_expect.clone(),
-                        got: Type::integer(),
-                        source_code: ctx.named_source(),
-                    }
-                    .into());
-                }
-            }
-
-            let mut inner = ast.into_inner();
-
-            let lhs_ast = inner.next().unwrap();
-            let rhs_ast = inner.next().unwrap();
-            let span = lhs_ast.as_span();
-
-            let lhs = handle_operand(ctx, lhs_ast, expected_type, "+")?;
-
-            let ty_lhs = lhs.get_type();
-
-            if !ty_lhs.kind().is_integer() {
-                return Err(TypeMismatchError {
-                    at: (span.start()..span.end()).into(),
-                    expected: Type::integer(),
-                    got: ty_lhs,
-                    source_code: ctx.named_source(),
-                }
-                .into());
-            }
-
-            let rhs = handle_operand(ctx, rhs_ast, Some(&ty_lhs), "+")?;
-
-            ExpressionKind::Add(Box::new(lhs), Box::new(rhs))
-        }
-        Rule::expr_sub => {
-            let mut inner = ast.into_inner();
-            let lhs = handle_operand(ctx, inner.next().unwrap(), expected_type, "-")?;
-            let rhs = handle_operand(ctx, inner.next().unwrap(), expected_type, "-")?;
-            ExpressionKind::Sub(Box::new(lhs), Box::new(rhs))
-        }
-        Rule::expr_mul => {
-            let mut inner = ast.into_inner();
-            let lhs = handle_operand(ctx, inner.next().unwrap(), expected_type, "*")?;
-            let rhs = handle_operand(ctx, inner.next().unwrap(), expected_type, "*")?;
-            ExpressionKind::Mul(Box::new(lhs), Box::new(rhs))
-        }
-        Rule::expr_div => {
-            let mut inner = ast.into_inner();
-            let lhs = handle_operand(ctx, inner.next().unwrap(), expected_type, "/")?;
-            let rhs = handle_operand(ctx, inner.next().unwrap(), expected_type, "/")?;
-            ExpressionKind::Div(Box::new(lhs), Box::new(rhs))
-        }
-        Rule::expr_smaller => {
-            let mut inner = ast.into_inner();
-            let lhs = handle_operand(ctx, inner.next().unwrap(), Some(&Type::integer()), "<")?;
-            let rhs = handle_operand(ctx, inner.next().unwrap(), Some(&Type::integer()), "<")?;
-            ExpressionKind::LessThen(Box::new(lhs), Box::new(rhs))
-        }
-        Rule::expr_greater => {
-            let mut inner = ast.into_inner();
-            let lhs = handle_operand(ctx, inner.next().unwrap(), Some(&Type::integer()), ">")?;
-            let rhs = handle_operand(ctx, inner.next().unwrap(), Some(&Type::integer()), ">")?;
-            ExpressionKind::GreaterThen(Box::new(lhs), Box::new(rhs))
-        }
-        Rule::expr_smaller_eq => {
-            let mut inner = ast.into_inner();
-            let lhs = handle_operand(ctx, inner.next().unwrap(), Some(&Type::integer()), "<=")?;
-            let rhs = handle_operand(ctx, inner.next().unwrap(), Some(&Type::integer()), "<=")?;
-            ExpressionKind::LessThenEq(Box::new(lhs), Box::new(rhs))
-        }
-        Rule::expr_greater_eq => {
-            let mut inner = ast.into_inner();
-            let lhs = handle_operand(ctx, inner.next().unwrap(), Some(&Type::integer()), ">=")?;
-            let rhs = handle_operand(ctx, inner.next().unwrap(), Some(&Type::integer()), ">=")?;
-            ExpressionKind::GreaterThenEq(Box::new(lhs), Box::new(rhs))
-        }
+        Rule::expr_add
+        | Rule::expr_sub
+        | Rule::expr_mul
+        | Rule::expr_div
+        | Rule::expr_smaller
+        | Rule::expr_greater
+        | Rule::expr_smaller_eq
+        | Rule::expr_greater_eq => handle_arithmetic_or_ordering(ctx, ast, expected_type)?,
 
         Rule::expr_and => ExpressionKind::And(
             ast.into_inner()
@@ -895,6 +824,99 @@ pub fn handle_expression(
     }
 
     Ok(expr)
+}
+
+/// Parses an arithmetic (`+ - * /`) or ordering (`< > <= >=`) expression. Its operands go
+/// through [`handle_operand`], so an operand of a type parameter type is rejected.
+fn handle_arithmetic_or_ordering(
+    ctx: &ParseContext,
+    ast: Pair<Rule>,
+    expected_type: Option<&Type>,
+) -> Result<ExpressionKind, ParseExpressionError> {
+    let span = ast.as_span();
+    let kind = match ast.as_rule() {
+        Rule::expr_add => {
+            if let Some(ty_expect) = expected_type {
+                if !ty_expect.kind().is_integer() {
+                    return Err(TypeMismatchError {
+                        at: (span.start()..span.end()).into(),
+                        expected: ty_expect.clone(),
+                        got: Type::integer(),
+                        source_code: ctx.named_source(),
+                    }
+                    .into());
+                }
+            }
+
+            let mut inner = ast.into_inner();
+
+            let lhs_ast = inner.next().unwrap();
+            let rhs_ast = inner.next().unwrap();
+            let span = lhs_ast.as_span();
+
+            let lhs = handle_operand(ctx, lhs_ast, expected_type, "+")?;
+
+            let ty_lhs = lhs.get_type();
+
+            if !ty_lhs.kind().is_integer() {
+                return Err(TypeMismatchError {
+                    at: (span.start()..span.end()).into(),
+                    expected: Type::integer(),
+                    got: ty_lhs,
+                    source_code: ctx.named_source(),
+                }
+                .into());
+            }
+
+            let rhs = handle_operand(ctx, rhs_ast, Some(&ty_lhs), "+")?;
+
+            ExpressionKind::Add(Box::new(lhs), Box::new(rhs))
+        }
+        Rule::expr_sub => {
+            let mut inner = ast.into_inner();
+            let lhs = handle_operand(ctx, inner.next().unwrap(), expected_type, "-")?;
+            let rhs = handle_operand(ctx, inner.next().unwrap(), expected_type, "-")?;
+            ExpressionKind::Sub(Box::new(lhs), Box::new(rhs))
+        }
+        Rule::expr_mul => {
+            let mut inner = ast.into_inner();
+            let lhs = handle_operand(ctx, inner.next().unwrap(), expected_type, "*")?;
+            let rhs = handle_operand(ctx, inner.next().unwrap(), expected_type, "*")?;
+            ExpressionKind::Mul(Box::new(lhs), Box::new(rhs))
+        }
+        Rule::expr_div => {
+            let mut inner = ast.into_inner();
+            let lhs = handle_operand(ctx, inner.next().unwrap(), expected_type, "/")?;
+            let rhs = handle_operand(ctx, inner.next().unwrap(), expected_type, "/")?;
+            ExpressionKind::Div(Box::new(lhs), Box::new(rhs))
+        }
+        Rule::expr_smaller => {
+            let mut inner = ast.into_inner();
+            let lhs = handle_operand(ctx, inner.next().unwrap(), Some(&Type::integer()), "<")?;
+            let rhs = handle_operand(ctx, inner.next().unwrap(), Some(&Type::integer()), "<")?;
+            ExpressionKind::LessThen(Box::new(lhs), Box::new(rhs))
+        }
+        Rule::expr_greater => {
+            let mut inner = ast.into_inner();
+            let lhs = handle_operand(ctx, inner.next().unwrap(), Some(&Type::integer()), ">")?;
+            let rhs = handle_operand(ctx, inner.next().unwrap(), Some(&Type::integer()), ">")?;
+            ExpressionKind::GreaterThen(Box::new(lhs), Box::new(rhs))
+        }
+        Rule::expr_smaller_eq => {
+            let mut inner = ast.into_inner();
+            let lhs = handle_operand(ctx, inner.next().unwrap(), Some(&Type::integer()), "<=")?;
+            let rhs = handle_operand(ctx, inner.next().unwrap(), Some(&Type::integer()), "<=")?;
+            ExpressionKind::LessThenEq(Box::new(lhs), Box::new(rhs))
+        }
+        Rule::expr_greater_eq => {
+            let mut inner = ast.into_inner();
+            let lhs = handle_operand(ctx, inner.next().unwrap(), Some(&Type::integer()), ">=")?;
+            let rhs = handle_operand(ctx, inner.next().unwrap(), Some(&Type::integer()), ">=")?;
+            ExpressionKind::GreaterThenEq(Box::new(lhs), Box::new(rhs))
+        }
+        _ => unreachable!("not an arithmetic or ordering expression: {:#?}", ast),
+    };
+    Ok(kind)
 }
 
 /// Parses an operand of an arithmetic or ordering operation.
