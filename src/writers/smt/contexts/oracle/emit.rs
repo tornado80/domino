@@ -605,12 +605,12 @@ impl<'a> OracleContext<'a> {
                 let len = types.len();
                 Box::new(move |i| format!("el{len}-{i}")) as Box<dyn Fn(usize) -> String>
             }
-            TypeKind::UserDefined(record) => {
-                let record = record.to_string();
+            TypeKind::UserDefined(crate::types::UserDefinedType::CallRecord(record)) => {
+                let record = record.clone();
                 Box::new(move |i| names::call_record_field(&record, i))
             }
             _ => {
-                unreachable!("if this wasn't a tuple type, the type checker would have complained")
+                unreachable!("only a tuple or a call record is destructured")
             }
         };
         let bindings = idents

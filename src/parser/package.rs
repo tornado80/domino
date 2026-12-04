@@ -1136,7 +1136,11 @@ fn handle_assign_rhs(
                 TypeKind::Boolean
                     | TypeKind::Integer
                     | TypeKind::Bits(_)
-                    | TypeKind::UserDefined(_)
+                    | TypeKind::UserDefined(
+                        crate::types::UserDefinedType::Package(_)
+                            | crate::types::UserDefinedType::Game(_)
+                            | crate::types::UserDefinedType::Theorem(_)
+                    )
             ) {
                 return Err(IllegalSampleTypeError {
                     source_code: ctx.named_source(),
