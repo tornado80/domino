@@ -1,0 +1,10 @@
+package Src {
+    types {
+        T
+    }
+
+    oracle Pick() -> T {
+        y <-$ T;
+        return y;
+    }
+}

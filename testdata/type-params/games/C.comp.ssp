@@ -1,0 +1,29 @@
+composition C {
+    types {
+        Domain
+    }
+
+    invariant: [ ./games/C.smt2 ]
+
+    instance P = P {
+        types {
+            T: Domain,
+        }
+    }
+
+    instance Src = Src {
+        types {
+            T: Domain,
+        }
+    }
+
+    compose {
+        adversary: {
+            Put: P,
+            PutPicked: P,
+        },
+        P: {
+            Pick: Src,
+        },
+    }
+}

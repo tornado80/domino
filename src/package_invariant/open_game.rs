@@ -22,7 +22,7 @@ use crate::{
     },
     package::{Composition, Export, Package, PackageInstance},
     theorem::{GameInstance, Theorem},
-    types::{CountSpec, Type, TypeKind},
+    types::{CountSpec, Type, TypeKind, UserDefinedType},
 };
 
 /// The theorem with one game instance: the closed package `pkg`, alone.
@@ -51,7 +51,7 @@ pub(crate) fn open_game_theorem<'a>(pkg: &Package) -> Theorem<'a> {
         &game_name,
         pkg,
         game_const_assignments(&pkg.params, &pkg_name, &game_name, &game_consts),
-        vec![],
+        free_types(pkg),
     );
     let exports = pkg_inst
         .pkg
@@ -135,6 +135,15 @@ pub(crate) fn open_game_theorem<'a>(pkg: &Package) -> Theorem<'a> {
     }
 }
 
+/// Binds each type parameter of `pkg` to its uninterpreted sort (ADR 0026). The package instance
+/// mapping then also gives the sort to the invariant file, which names the parameter.
+fn free_types(pkg: &Package) -> Vec<(String, Type)> {
+    pkg.types
+        .iter()
+        .map(|name| (name.clone(), Type::free_type_parameter(&pkg.name, name)))
+        .collect()
+}
+
 /// Assigns each parameter of a package the game constant of the same name.
 fn game_const_assignments(
     params: &[(String, Type, SourceSpan)],
@@ -196,6 +205,7 @@ enum Level<'a> {
 /// Every level (package, game, theorem) refers to its constants with its own kind of identifier,
 /// and in the game we build here a constant is always assigned the constant of the same
 /// name at the next level. So lifting a type just means swapping the identifier, keeping the name.
+/// A type parameter of the package becomes its uninterpreted sort, as in [`free_types`].
 fn lift_type(ty: &Type, from: &str, to: Level) -> Type {
     let lift_all =
         |tys: &[Type]| -> Vec<Type> { tys.iter().map(|ty| lift_type(ty, from, to)).collect() };
@@ -210,6 +220,9 @@ fn lift_type(ty: &Type, from: &str, to: Level) -> Type {
         TypeKind::List(inner) => Type::list(lift_type(inner, from, to)),
         TypeKind::Set(inner) => Type::set(lift_type(inner, from, to)),
         TypeKind::Maybe(inner) => Type::maybe(lift_type(inner, from, to)),
+        TypeKind::UserDefined(UserDefinedType::Package(name)) => {
+            Type::free_type_parameter(from, name)
+        }
         _ => ty.clone(),
     }
 }

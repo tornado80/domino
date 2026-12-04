@@ -30,13 +30,16 @@ pub use pkg_inst::PackageInstanceContext;
 
 /// The sort declarations that every proof needs: a `Bits_*` sort for each bit length and a sort
 /// for each type parameter in `types`, in the order of their first use there, then the
-/// `Maybe`, `ReturnValue`, `TupleN`, `Empty` and `SampleId` helpers.
+/// `Maybe`, `ReturnValue`, `TupleN`, `Empty` and `SampleId` helpers. If a sort is a free type
+/// parameter of a one-sided check, the declarations also turn on finite model finding.
 fn emit_base_declarations(types: impl IntoIterator<Item = Type>) -> Vec<SmtExpr> {
     #[derive(Default)]
     struct Sorts {
         seen: HashSet<String>,
         bits_suffixes: Vec<String>,
         user_defined: Vec<String>,
+        /// A free type parameter of a one-sided check is among the sorts.
+        has_free_sort: bool,
     }
 
     impl Sorts {
@@ -63,6 +66,12 @@ fn emit_base_declarations(types: impl IntoIterator<Item = Type>) -> Vec<SmtExpr>
                 TypeKind::Tuple(inner_tys) => inner_tys.iter().for_each(|ty| self.add_type(ty)),
                 // a call record is declared as a datatype of its own
                 TypeKind::UserDefined(UserDefinedType::CallRecord(_)) => {}
+                TypeKind::UserDefined(name @ UserDefinedType::FreeTypeParameter(_)) => {
+                    self.has_free_sort = true;
+                    if self.seen.insert(name.to_string()) {
+                        self.user_defined.push(name.to_string());
+                    }
+                }
                 TypeKind::UserDefined(name) if self.seen.insert(name.to_string()) => {
                     self.user_defined.push(name.to_string());
                 }
@@ -77,6 +86,12 @@ fn emit_base_declarations(types: impl IntoIterator<Item = Type>) -> Vec<SmtExpr>
     }
 
     let mut base_declarations: Vec<SmtExpr> = vec![("set-logic", "ALL").into()];
+    if sorts.has_free_sort {
+        // A free sort has no fixed size. Without finite model finding, cvc5 answers `unknown`
+        // where a model with a small sort exists, so a wrong invariant has no counterexample.
+        // An `unsat` answer stays a proof for every size (ADR 0026).
+        base_declarations.push(("set-option", ":finite-model-find", "true").into());
+    }
     base_declarations.extend(
         sorts
             .bits_suffixes
@@ -96,4 +111,44 @@ fn emit_base_declarations(types: impl IntoIterator<Item = Type>) -> Vec<SmtExpr>
     base_declarations.push(hacks::SampleIdDeclaration.into());
 
     base_declarations
+}
+
+#[cfg(test)]
+mod base_declaration_tests {
+    use super::*;
+
+    /// The first `n` declarations, each on one line.
+    fn first(decls: &[SmtExpr], n: usize) -> Vec<String> {
+        decls
+            .iter()
+            .take(n)
+            .map(|e| {
+                e.to_string()
+                    .split_whitespace()
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_free_type_parameter_is_a_sort_with_finite_model_finding() {
+        let free = Type::free_type_parameter("C", "Domain");
+        let decls = emit_base_declarations([Type::table(free, Type::integer())]);
+        assert_eq!(
+            first(&decls, 3),
+            [
+                "(set-logic ALL)",
+                "(set-option :finite-model-find true)",
+                "(declare-sort TypeParam_C_Domain 0)",
+            ]
+        );
+    }
+
+    #[test]
+    fn an_instance_type_parameter_has_no_solver_option() {
+        let bound = Type::user_defined(UserDefinedType::Game("T".to_string()));
+        let decls = emit_base_declarations([bound]);
+        assert_eq!(first(&decls, 2), ["(set-logic ALL)", "(declare-sort T 0)"]);
+    }
 }

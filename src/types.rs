@@ -91,6 +91,16 @@ impl Type {
         }
     }
 
+    /// The uninterpreted sort `TypeParam_<owner>_<name>` that the free type parameter `name` of
+    /// the package or composition `owner` is bound to in a one-sided check (ADR 0026). It is a
+    /// user-defined type, so the SMT writer declares it with `declare-sort` and puts it into the
+    /// mangled sort names, as it does for a concrete type of an instance.
+    pub(crate) fn free_type_parameter(owner: &str, name: &str) -> Self {
+        Self::user_defined(UserDefinedType::FreeTypeParameter(format!(
+            "TypeParam_{owner}_{name}"
+        )))
+    }
+
     pub fn into_kind(self) -> TypeKind {
         self.kind
     }
@@ -112,6 +122,9 @@ pub enum UserDefinedType {
     /// The call-result record `<P>-<O>-calls` of an oracle with import calls (ADR 0017). It
     /// is a datatype of the package check, not a type parameter.
     CallRecord(String),
+    /// The uninterpreted sort `TypeParam_<Owner>_<Name>` of a free type parameter in a
+    /// one-sided check (ADR 0026). See [`Type::free_type_parameter`].
+    FreeTypeParameter(String),
 }
 
 impl core::fmt::Display for UserDefinedType {
@@ -120,7 +133,8 @@ impl core::fmt::Display for UserDefinedType {
             UserDefinedType::Package(name)
             | UserDefinedType::Game(name)
             | UserDefinedType::Theorem(name)
-            | UserDefinedType::CallRecord(name) => write!(f, "{name}"),
+            | UserDefinedType::CallRecord(name)
+            | UserDefinedType::FreeTypeParameter(name) => write!(f, "{name}"),
         }
     }
 }

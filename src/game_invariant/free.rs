@@ -79,7 +79,7 @@ pub(crate) fn free_theorem<'a>(
             inst_name.clone(),
             theorem.name.clone(),
             comp.clone(),
-            Vec::new(),
+            free_types(comp),
             params
                 .iter()
                 .map(|(id, value)| {
@@ -107,6 +107,16 @@ pub(crate) fn free_theorem<'a>(
         randomness,
     );
     (theorem, eq)
+}
+
+/// Binds each type parameter of `comp` to its uninterpreted sort (ADR 0026). Both instances get
+/// the same sort, so the game invariant reads one sort for each parameter. The instance mapping
+/// then also gives the sort to the invariant file, which names the parameter.
+fn free_types(comp: &Composition) -> Vec<(String, Type)> {
+    comp.type_params
+        .iter()
+        .map(|name| (name.clone(), Type::free_type_parameter(&comp.name, name)))
+        .collect()
 }
 
 /// One free theorem constant for each parameter of `comp`, added to `theorem` where it has none

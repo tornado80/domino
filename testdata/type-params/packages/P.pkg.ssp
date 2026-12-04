@@ -1,0 +1,26 @@
+package P {
+    invariant: [ ./packages/P.smt2 ]
+
+    types {
+        T
+    }
+
+    state {
+        seen: Table(T, Integer),
+    }
+
+    import oracles {
+        Pick() -> T,
+    }
+
+    oracle Put(x: T) -> Bool {
+        seen[x] <- Some(1);
+        return true;
+    }
+
+    oracle PutPicked() -> Bool {
+        y <- invoke Pick();
+        seen[y] <- Some(1);
+        return true;
+    }
+}

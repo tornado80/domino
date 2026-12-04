@@ -153,4 +153,27 @@ mod runs {
         let out = debug_in(project.path(), &["--game", "S", "--oracle", "Nope"]);
         assert!(text(&out).contains("exports of S: O"), "{}", text(&out));
     }
+
+    /// Story SE 39: the counterexample of a wrong invariant over a free type parameter names
+    /// the elements of its sort as the solver does, and gives the size of the sort.
+    #[test]
+    fn the_model_of_a_free_type_parameter_gives_its_size() {
+        let project =
+            copy_of(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/type-params"));
+        let ok = debug_in(project.path(), &["--game", "C"]);
+        assert!(ok.status.success(), "{}", text(&ok));
+        let out = debug_in(project.path(), &["--game", "Wrong"]);
+        assert!(!out.status.success(), "{}", text(&out));
+        let trace = std::fs::read_to_string(
+            project
+                .path()
+                .join("_build/debug/!game!/Wrong/Put/!all-claims!/trace.json"),
+        )
+        .unwrap();
+        assert!(
+            trace.contains("; cardinality of TypeParam_Wrong_Domain is 1"),
+            "{trace}"
+        );
+        assert!(trace.contains("@TypeParam_Wrong_Domain_0"), "{trace}");
+    }
 }

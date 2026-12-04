@@ -1,0 +1,28 @@
+composition Wrong {
+    types {
+        Domain
+    }
+
+    invariant: [ ./games/Wrong.smt2 ]
+
+    instance P = P {
+        types {
+            T: Domain,
+        }
+    }
+
+    instance Src = Src {
+        types {
+            T: Domain,
+        }
+    }
+
+    compose {
+        adversary: {
+            Put: P,
+        },
+        P: {
+            Pick: Src,
+        },
+    }
+}

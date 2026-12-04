@@ -156,4 +156,13 @@ mod runs {
         let out = debug_in(project.path(), &["--package", "Ctr", "--oracle", "Nope"]);
         assert!(!out.status.success(), "{}", text(&out));
     }
+
+    /// Story SE 39: a package with a free type parameter and an open call.
+    #[test]
+    fn a_package_invariant_over_a_free_type_parameter_verifies() {
+        let project =
+            copy_of(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/type-params"));
+        let out = debug_in(project.path(), &["--package", "P"]);
+        assert!(out.status.success(), "{}", text(&out));
+    }
 }

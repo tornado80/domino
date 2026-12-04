@@ -19,7 +19,9 @@ sample a value of it, compare it with `==` and `!=`, put it in a tuple, `Maybe` 
 it to a declared function (a parameter `fn T -> U`). The type checker rejects arithmetic
 (`+ - * /`) and ordering (`< > <= >=`) on it (`domino::code::type_parameter_operation`). Domino does
 not type-check a hand-written SMT invariant: an invariant may use only `=` and the declared
-functions on `T`, or the "for every type" claim is false.
+functions on `T`, or the "for every type" claim is false. In a one-sided check (`--game C`,
+`--package P`) a free type parameter is the uninterpreted sort `TypeParam_<Owner>_<Name>`, and
+the solver runs with finite model finding; the invariant file still names the parameter (ADR 0026).
 _Avoid_: generic type, type variable (for this declared kind).
 
 **Package instance** — a package with all of its parameters bound, living inside one composition

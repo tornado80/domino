@@ -64,6 +64,32 @@ fn the_free_parameters_are_read_by_the_game_invariant() {
     assert!(out.status.success(), "{}", text(&out));
 }
 
+/// Story SE 39: compositions and a package with a free type parameter (ADR 0026).
+const TYPE_PARAMS: &str = "testdata/type-params";
+
+#[test]
+fn a_game_invariant_over_a_free_type_parameter_verifies() {
+    let out = prove(TYPE_PARAMS, &["--game", "C"]);
+    assert!(out.status.success(), "{}", text(&out));
+}
+
+#[test]
+fn a_wrong_game_invariant_over_a_free_type_parameter_has_a_model() {
+    let out = prove(TYPE_PARAMS, &["--game", "Wrong"]);
+    let text = text(&out);
+    assert!(!out.status.success(), "{text}");
+    assert!(
+        text.contains("game-invariant!empty!Wrong!") && text.contains("solver said sat"),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_package_invariant_over_a_free_type_parameter_verifies_with_open_calls() {
+    let out = prove(TYPE_PARAMS, &["--package", "P"]);
+    assert!(out.status.success(), "{}", text(&out));
+}
+
 #[test]
 fn the_report_names_the_assumed_package_invariants() {
     let out = prove(SE25, &["--game", "S", "--invariant-start"]);
