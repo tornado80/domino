@@ -26,11 +26,11 @@ early return). The `domino html` view (`view.rs`) has no braces. The owner wants
 
 ## 3. Tests first
 
-- [ ] A snapshot of an inlined call with no early return: no `{` or `}` line.
-- [ ] A snapshot with an early return: the `goto` and the `end_…:` label, no `{`.
-- [ ] `assert_early_return_jumps` (`exec.rs`) still passes.
-- [ ] An old saved tree gives the read error and the run starts again.
+- [x] A snapshot of an inlined call with no early return: no `{` or `}` line.
+- [x] A snapshot with an early return: the `goto` and the `end_…:` label, no `{`.
+- [x] `assert_early_return_jumps` (`exec.rs`) still passes.
+- [x] An old saved tree gives the read error and the run starts again.
 
 ## 4. Acceptance
 
-- [ ] All tests green. CRAP gate on `render_call`.
+- [x] All tests green. CRAP gate on `render_call`.

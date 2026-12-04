@@ -41,3 +41,14 @@ first.
 ## 4. Acceptance
 
 - [ ] All tests green. The inline JS stays smaller than today's grid and splitter code together.
+
+## 5. Inherited from story 42
+
+- The debugger listing (`src/debug/ir.rs`) has no `{` or `}` line around an inlined call. The
+  `invoke` line is the first line of the frame; the frame ends at its last body line, or at
+  `end_<Inst>_<Oracle>:` after an early return. Line numbers of a debugger listing are one or two
+  lower for each inlined call than before story 42.
+- `InlStmt::label()` and `InlStmt::last_line()` give the first and last line of a statement;
+  the field `InlStmt::Call::close_line` is the frame's own closing line (`end_…:` or the
+  EasyCrypt result line), `None` for a frame with no early return.
+- The EasyCrypt listing and the lockstep labels did not change.
