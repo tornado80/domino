@@ -5,8 +5,9 @@ use super::{
     error::{
         ArgumentCountMismatchError, ElementCountMismatchError, ExpectedExpressionIdentifierError,
         IdentifierAlreadyDeclaredError, IllegalLiteralError, MissingReturnError,
-        ParseNonTupleError, ParserScopeError, TypeMismatchError, UndefinedIdentifierError,
-        UntypedNoneTypeInferenceError, WrongArgumentCountInInvocationError,
+        ParseNonTupleError, ParserScopeError, TypeMismatchError, TypeParameterOperationError,
+        UndefinedIdentifierError, UntypedNoneTypeInferenceError,
+        WrongArgumentCountInInvocationError,
     },
     FileType, ParseContext, Rule,
 };
@@ -367,6 +368,10 @@ pub enum ParseExpressionError {
     #[diagnostic(transparent)]
     #[error(transparent)]
     ExpectedExpressionIdentifier(#[from] ExpectedExpressionIdentifierError),
+
+    #[diagnostic(transparent)]
+    #[error(transparent)]
+    TypeParameterOperation(#[from] TypeParameterOperationError),
 }
 
 impl From<HandleIdentifierRhsError> for ParseExpressionError {
@@ -406,7 +411,7 @@ pub fn handle_expression(
             let rhs_ast = inner.next().unwrap();
             let span = lhs_ast.as_span();
 
-            let lhs = handle_expression(ctx, lhs_ast, expected_type)?;
+            let lhs = handle_operand(ctx, lhs_ast, expected_type, "+")?;
 
             let ty_lhs = lhs.get_type();
 
@@ -420,50 +425,50 @@ pub fn handle_expression(
                 .into());
             }
 
-            let rhs = handle_expression(ctx, rhs_ast, Some(&ty_lhs))?;
+            let rhs = handle_operand(ctx, rhs_ast, Some(&ty_lhs), "+")?;
 
             ExpressionKind::Add(Box::new(lhs), Box::new(rhs))
         }
         Rule::expr_sub => {
             let mut inner = ast.into_inner();
-            let lhs = handle_expression(ctx, inner.next().unwrap(), expected_type)?;
-            let rhs = handle_expression(ctx, inner.next().unwrap(), expected_type)?;
+            let lhs = handle_operand(ctx, inner.next().unwrap(), expected_type, "-")?;
+            let rhs = handle_operand(ctx, inner.next().unwrap(), expected_type, "-")?;
             ExpressionKind::Sub(Box::new(lhs), Box::new(rhs))
         }
         Rule::expr_mul => {
             let mut inner = ast.into_inner();
-            let lhs = handle_expression(ctx, inner.next().unwrap(), expected_type)?;
-            let rhs = handle_expression(ctx, inner.next().unwrap(), expected_type)?;
+            let lhs = handle_operand(ctx, inner.next().unwrap(), expected_type, "*")?;
+            let rhs = handle_operand(ctx, inner.next().unwrap(), expected_type, "*")?;
             ExpressionKind::Mul(Box::new(lhs), Box::new(rhs))
         }
         Rule::expr_div => {
             let mut inner = ast.into_inner();
-            let lhs = handle_expression(ctx, inner.next().unwrap(), expected_type)?;
-            let rhs = handle_expression(ctx, inner.next().unwrap(), expected_type)?;
+            let lhs = handle_operand(ctx, inner.next().unwrap(), expected_type, "/")?;
+            let rhs = handle_operand(ctx, inner.next().unwrap(), expected_type, "/")?;
             ExpressionKind::Div(Box::new(lhs), Box::new(rhs))
         }
         Rule::expr_smaller => {
             let mut inner = ast.into_inner();
-            let lhs = handle_expression(ctx, inner.next().unwrap(), Some(&Type::integer()))?;
-            let rhs = handle_expression(ctx, inner.next().unwrap(), Some(&Type::integer()))?;
+            let lhs = handle_operand(ctx, inner.next().unwrap(), Some(&Type::integer()), "<")?;
+            let rhs = handle_operand(ctx, inner.next().unwrap(), Some(&Type::integer()), "<")?;
             ExpressionKind::LessThen(Box::new(lhs), Box::new(rhs))
         }
         Rule::expr_greater => {
             let mut inner = ast.into_inner();
-            let lhs = handle_expression(ctx, inner.next().unwrap(), Some(&Type::integer()))?;
-            let rhs = handle_expression(ctx, inner.next().unwrap(), Some(&Type::integer()))?;
+            let lhs = handle_operand(ctx, inner.next().unwrap(), Some(&Type::integer()), ">")?;
+            let rhs = handle_operand(ctx, inner.next().unwrap(), Some(&Type::integer()), ">")?;
             ExpressionKind::GreaterThen(Box::new(lhs), Box::new(rhs))
         }
         Rule::expr_smaller_eq => {
             let mut inner = ast.into_inner();
-            let lhs = handle_expression(ctx, inner.next().unwrap(), Some(&Type::integer()))?;
-            let rhs = handle_expression(ctx, inner.next().unwrap(), Some(&Type::integer()))?;
+            let lhs = handle_operand(ctx, inner.next().unwrap(), Some(&Type::integer()), "<=")?;
+            let rhs = handle_operand(ctx, inner.next().unwrap(), Some(&Type::integer()), "<=")?;
             ExpressionKind::LessThenEq(Box::new(lhs), Box::new(rhs))
         }
         Rule::expr_greater_eq => {
             let mut inner = ast.into_inner();
-            let lhs = handle_expression(ctx, inner.next().unwrap(), Some(&Type::integer()))?;
-            let rhs = handle_expression(ctx, inner.next().unwrap(), Some(&Type::integer()))?;
+            let lhs = handle_operand(ctx, inner.next().unwrap(), Some(&Type::integer()), ">=")?;
+            let rhs = handle_operand(ctx, inner.next().unwrap(), Some(&Type::integer()), ">=")?;
             ExpressionKind::GreaterThenEq(Box::new(lhs), Box::new(rhs))
         }
 
@@ -890,6 +895,51 @@ pub fn handle_expression(
     }
 
     Ok(expr)
+}
+
+/// Parses an operand of an arithmetic or ordering operation.
+///
+/// These operations are not parametric, so an operand of a type parameter type is rejected
+/// with [`TypeParameterOperationError`], which names the parameter and its declaration. The
+/// operand is parsed without an expected type first, so this error comes before a type
+/// mismatch. Then the operand type must equal `expected_type`, if one is given.
+fn handle_operand(
+    ctx: &ParseContext,
+    ast: Pair<Rule>,
+    expected_type: Option<&Type>,
+    operation: &'static str,
+) -> Result<Expression, ParseExpressionError> {
+    let span = ast.as_span();
+    let at: SourceSpan = (span.start()..span.end()).into();
+    let operand = handle_expression(ctx, ast, None)?;
+    let got = operand.get_type();
+
+    if let Some(type_param) = got.type_parameter_name() {
+        let declared_at = ctx
+            .types
+            .iter()
+            .find(|(name, _)| *name == type_param)
+            .map(|(_, decl)| (decl.start()..decl.end()).into());
+        return Err(TypeParameterOperationError {
+            source_code: ctx.named_source(),
+            at,
+            declared_at,
+            operation,
+            type_param: type_param.to_string(),
+        }
+        .into());
+    }
+
+    match expected_type {
+        Some(expected) if *expected != got => Err(TypeMismatchError {
+            at,
+            expected: expected.clone(),
+            got,
+            source_code: ctx.named_source(),
+        }
+        .into()),
+        _ => Ok(operand),
+    }
 }
 
 #[derive(Error, Debug, Diagnostic)]

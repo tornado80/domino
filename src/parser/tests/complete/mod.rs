@@ -346,3 +346,37 @@ impl std::io::Write for SharedVecWriter {
         self.0.write().as_mut().unwrap().flush()
     }
 }
+
+#[test]
+fn parametric_operations_on_a_type_parameter_are_accepted() {
+    let code = r#"package P {
+    types {
+        T
+    }
+
+    params {
+        f: fn T -> Bool
+    }
+
+    state {
+        tab: Table(T, Maybe(T)),
+        pair: (T, T),
+    }
+
+    oracle O(x: T, y: T) -> Bool {
+        s <-$ T;
+        pair <- (x, s);
+        tab[x] <- Some(Some(y));
+        m <- tab[x];
+        if (x == y) {
+            return f(s);
+        }
+        return ((x != s) and f(y));
+    }
+}
+"#;
+
+    let (name, pkg) = packages::parse(code, "P.pkg.ssp");
+
+    assert_eq!((name.as_str(), pkg.types.len()), ("P", 1));
+}

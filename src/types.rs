@@ -164,6 +164,19 @@ impl TypeKind {
 }
 
 impl Type {
+    /// The name of the type parameter, if this type is one. A call record is not a type
+    /// parameter.
+    pub fn type_parameter_name(&self) -> Option<&str> {
+        match &self.kind {
+            TypeKind::UserDefined(
+                UserDefinedType::Package(name)
+                | UserDefinedType::Game(name)
+                | UserDefinedType::Theorem(name),
+            ) => Some(name),
+            _ => None,
+        }
+    }
+
     pub fn map<F>(&self, f: F) -> Type
     where
         F: Fn(Type) -> Type,

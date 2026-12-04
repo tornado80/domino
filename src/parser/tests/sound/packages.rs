@@ -5,7 +5,8 @@ use crate::{
         common::HandleTypeError,
         error::{
             IllegalSampleTypeError, MissingReturnError, NoSuchTypeError, ParseNonTupleError,
-            TypeMismatchError, UndefinedIdentifierError, WrongArgumentCountInInvocationError,
+            TypeMismatchError, TypeParameterOperationError, UndefinedIdentifierError,
+            WrongArgumentCountInInvocationError,
         },
         package::{ParseExpressionError, ParsePackageError},
         tests::{packages, slice_source_span},
@@ -310,4 +311,50 @@ fn invoke_wrong_argument_count() {
         "{:?}",
         miette::Report::new(err)
     );
+}
+
+/// Parses `body` as an oracle of a package with type parameter `T` and returns the
+/// type-parameter error it must give.
+fn type_parameter_operation_error(body: &str) -> TypeParameterOperationError {
+    let code = format!(
+        "package P {{\n    types {{\n        T\n    }}\n\n    oracle O(x: T, y: T) -> Bool {{\n        {body}\n    }}\n}}\n"
+    );
+    match packages::parse_fails(&code, "P.pkg.ssp") {
+        ParsePackageError::ParseExpression(ParseExpressionError::TypeParameterOperation(err)) => {
+            err
+        }
+        other => panic!("expected a type parameter operation error, got {other:?}"),
+    }
+}
+
+#[test]
+fn an_ordering_on_a_type_parameter_is_rejected_with_the_parameter_name() {
+    let err = type_parameter_operation_error("return (x < y);");
+
+    assert_eq!((err.operation, err.type_param.as_str()), ("<", "T"));
+    let declared_at = err.declared_at.expect("the declaration of T has a label");
+    assert_eq!(slice_source_span(&err.source_code, &declared_at), "T");
+    assert_eq!(slice_source_span(&err.source_code, &err.at), "x");
+}
+
+#[test]
+fn each_arithmetic_and_ordering_operation_on_a_type_parameter_is_rejected() {
+    let cases = [
+        ("return ((x + y) == x);", "+"),
+        ("return ((x - y) == x);", "-"),
+        ("return ((x * y) == x);", "*"),
+        ("return ((x / y) == x);", "/"),
+        ("return (x > y);", ">"),
+        ("return (x <= y);", "<="),
+        ("return (x >= y);", ">="),
+        ("return (1 < x);", "<"),
+    ];
+
+    let operations: Vec<_> = cases
+        .iter()
+        .map(|(body, _)| type_parameter_operation_error(body).operation)
+        .collect();
+
+    let expected: Vec<_> = cases.iter().map(|(_, op)| *op).collect();
+    assert_eq!(operations, expected);
 }

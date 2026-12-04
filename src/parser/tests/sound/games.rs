@@ -277,3 +277,20 @@ fn duplicate_const_decl() {
     let report = miette::Report::new(err);
     println!("{report:?}");
 }
+
+#[test]
+fn arithmetic_on_a_type_parameter_in_a_composition_is_rejected() {
+    let pkg_code = "package P {\n    params {\n        n: Integer\n    }\n\n    oracle Get() -> Bool {\n        return true;\n    }\n}\n";
+    let (name, pkg) = packages::parse(pkg_code, "P.pkg.ssp");
+    let pkg_map = HashMap::from_iter(vec![(name, pkg)]);
+    let game_code = "composition G {\n    types {\n        T\n    }\n\n    const z: T;\n\n    instance P = P {\n        params {\n            n: (z + z),\n        }\n    }\n\n    compose {\n        adversary: {\n            Get: P,\n        },\n    }\n}\n";
+
+    let err = games::parse_fails(game_code, "G.comp.ssp", &pkg_map);
+
+    let ParseGameError::ParseExpression(ParseExpressionError::TypeParameterOperation(err)) = &err
+    else {
+        panic!("expected a type parameter operation error, got {err:?}");
+    };
+    assert_eq!((err.operation, err.type_param.as_str()), ("+", "T"));
+    assert!(err.declared_at.is_some());
+}

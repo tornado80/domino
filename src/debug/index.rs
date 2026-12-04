@@ -527,14 +527,7 @@ enum Link {
 fn header(level: &Level) -> &'static [&'static str] {
     match level {
         Level::Project => &["theorem", "runs", "runs not ok", "oldest run", ""],
-        Level::Theorem { .. } => &[
-            "game hop",
-            "games",
-            "runs",
-            "runs not ok",
-            "oldest run",
-            "",
-        ],
+        Level::Theorem { .. } => &["game hop", "games", "runs", "runs not ok", "oldest run", ""],
         Level::Proofstep { .. }
         | Level::SideInv { .. }
         | Level::PkgInv { .. }

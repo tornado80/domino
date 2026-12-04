@@ -363,6 +363,31 @@ pub struct IllegalSampleTypeError {
     pub type_name: String,
 }
 
+/// An operation that is not parametric has an operand of a type parameter type.
+///
+/// A type parameter is opaque (ADR 0026, point 3): code can move, store, return and sample a
+/// value of it, compare it with `==` and `!=`, and give it to a declared function. Arithmetic
+/// and ordering are not defined for every type, so the checker rejects them.
+#[derive(Error, Diagnostic, Debug)]
+#[error("operation `{operation}` is not defined on type parameter `{type_param}`")]
+#[diagnostic(
+    code(domino::code::type_parameter_operation),
+    help("a value of a type parameter can only be moved, stored, returned, sampled, compared with `==` or `!=`, or given to a declared function")
+)]
+pub struct TypeParameterOperationError {
+    #[source_code]
+    pub source_code: miette::NamedSource<String>,
+
+    #[label("this operand has type `{type_param}`")]
+    pub at: SourceSpan,
+
+    #[label("`{type_param}` is declared here")]
+    pub declared_at: Option<SourceSpan>,
+
+    pub operation: &'static str,
+    pub type_param: String,
+}
+
 #[derive(Debug, Diagnostic, Error)]
 #[error("oracle '{oracle_name}' does not exist ")]
 #[diagnostic(code(domino::code::no_such_oracle))]

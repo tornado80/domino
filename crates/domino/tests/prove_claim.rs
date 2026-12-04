@@ -15,7 +15,9 @@ fn fixture(dir: &str) -> PathBuf {
 
 fn command(dir: &str, extra: &[&str]) -> Command {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_domino"));
-    cmd.args(["prove", "--project"]).arg(fixture(dir)).args(extra);
+    cmd.args(["prove", "--project"])
+        .arg(fixture(dir))
+        .args(extra);
     cmd
 }
 

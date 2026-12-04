@@ -14,7 +14,12 @@ signatures and oracle definitions. A package is a *template*; it is never used d
 **Type parameter** — a type a package or game is generic over, declared in its `types` list and
 bound to a concrete type at instantiation. A check made before binding treats it as *abstract*:
 any non-empty type, of any cardinality (`()` has 1 value, `Bool` 2, `Integer` infinitely many), so a
-proof covers every instantiation.
+proof covers every instantiation. A type parameter is *opaque*: code can move, store, return and
+sample a value of it, compare it with `==` and `!=`, put it in a tuple, `Maybe` or `Table`, and give
+it to a declared function (a parameter `fn T -> U`). The type checker rejects arithmetic
+(`+ - * /`) and ordering (`< > <= >=`) on it (`domino::code::type_parameter_operation`). Domino does
+not type-check a hand-written SMT invariant: an invariant may use only `=` and the declared
+functions on `T`, or the "for every type" claim is false.
 _Avoid_: generic type, type variable (for this declared kind).
 
 **Package instance** — a package with all of its parameters bound, living inside one composition
