@@ -11,6 +11,12 @@ signatures and oracle definitions. A package is a *template*; it is never used d
 **Package parameter** — a value a package is instantiated with. Three kinds: booleans
 (see *idealization bit*), integers, and functions.
 
+**Type parameter** — a type a package or game is generic over, declared in its `types` list and
+bound to a concrete type at instantiation. A check made before binding treats it as *abstract*:
+any non-empty type, of any cardinality (`()` has 1 value, `Bool` 2, `Integer` infinitely many), so a
+proof covers every instantiation.
+_Avoid_: generic type, type variable (for this declared kind).
+
 **Package instance** — a package with all of its parameters bound, living inside one composition
 under an instance name. By the time a proof runs, an instance's code has been rewritten so that
 every parameter and type is substituted: an instance is *monomorphic*.
@@ -161,6 +167,18 @@ for the two game instances, with their constants bound; on its own, it is proved
 composition, for every value of the composition's parameters. The second is the stronger claim and
 the one the side-invariant lemma needs. "The game" of a game invariant check on its own is always
 the composition, never a game instance.
+
+**Subgame** — the package instances that a subgame invariant lists, together with every package
+instance they reach through imports, in one composition. Its **entry points** are the calls into it
+from outside: the game's exports that go into it, and the calls of the other packages into any of
+its packages. `subgame_exports` computes them.
+
+**Subgame invariant** — a game invariant that lists package instances
+(`(define-game-invariant <name> packages (<inst> …) <body>)`). Its body sees the state of those
+instances only. It is checked on the entry points of its subgame, not on every oracle of the game.
+Like every package and game invariant, it is a built-in dependency of every claim of an
+equivalence; a lemma cannot name it.
+_Avoid_: partial game invariant.
 
 ## Debugging
 

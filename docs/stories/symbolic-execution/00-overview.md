@@ -135,6 +135,14 @@ left path #3:
 | 31 | `--claim` selects a package or game invariant by name in `domino prove` | `31-claim-selects-an-invariant-by-name.md` | 30 |
 | 32 | `domino debug --game C`: the side tree on the Domino listing | `32-debug-a-composition-on-the-domino-listing.md` | 30, 25, 22 |
 | 33 | `domino debug --package P`: the package tree on the Domino listing, with open calls | `33-debug-a-package-on-the-domino-listing.md` | 32, 29 |
+| 37 | Merge `keks/ty-params` and cherry-pick the mangling fixes (ADR 0027) | `37-merge-keks-ty-params.md` | — |
+| 38 | The type checker keeps a type parameter opaque (ADR 0026) | `38-a-type-parameter-is-opaque.md` | 37 |
+| 39 | A free type parameter is an uninterpreted sort in a one-sided check (ADR 0026) | `39-a-free-type-parameter-is-an-uninterpreted-sort.md` | 37, 38 |
+| 40 | The debugger checks subgame invariants on the subgame's entry points (ADR 0028) | `40-debug-subgame-invariants.md` | 37 |
+| 41 | `--game C --package inst`, claim names and the assumption set (ADR 0029) | `41-game-package-and-claim-names.md` | 40 |
+| 42 | No braces around an inlined call in the debugger listing (ADR 0030) | `42-no-braces-around-an-inlined-call.md` | — |
+| 43 | The pane manager: tree, two programs and a helper dock (ADR 0030) | `43-the-pane-manager.md` | — |
+| 44 | The two programs scroll together through anchors (ADR 0030) | `44-linked-scrolling.md` | 43 |
 
 Stories 01, 02 and 04 are independent and may be done in any order (or in parallel). Stories 08
 and 09 are independent of each other; whichever lands second wires a one-way hook (see `09` §3.6).
@@ -149,6 +157,10 @@ number in its report. **Story 14 goes last** — it reuses 10's events and cance
 Stories 30–33 give `domino prove` and `domino debug` the one-sided checks of a package
 (`--package P`) and a composition (`--game C`), with no theorem (ADR 0021). Story 30 goes first;
 31 and 32 may then land in any order; 33 goes after 32.
+
+Stories 37–44 (epic `epic-type-parameters-and-subgames-in-the-debugger.md`, grilling of
+2026-12-04, ADRs 0026–0030) bring the type parameters and the subgame invariants of
+`keks/ty-params` into this branch and make the viewer simpler. Story 37 goes first.
 
 ## 6. Working agreement (important)
 
