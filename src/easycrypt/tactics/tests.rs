@@ -3161,6 +3161,23 @@ wait $ec
         assert_eq!(the_oracle(&result).resumed_at, None);
     }
 
+    /// Story SE 42: a tree of version 1 holds the labels of a listing with braces around an
+    /// inlined call. It is a read error, and the oracle is proved from the start.
+    #[test]
+    fn a_version_1_tree_is_a_read_error_and_the_oracle_is_proved_from_the_start() {
+        let Some((first_run, out)) = stopped_mid_oracle() else {
+            return;
+        };
+        let tree = saved_tree_path(out.path(), &first_run.equivalences[0].proof_file, "Branch");
+        edit_json(&tree, |t| t["version"] = 1.into());
+        walk_events();
+        let result = run_again_on(TWO_BRANCHES, out.path(), &resume_with(ResumeMode::Trust));
+        assert!(walk_events().contains(&"lockstep Branch".to_string()));
+        assert_eq!(the_oracle(&result).resumed_at, None);
+        let saved = SavedTree::read(&tree).unwrap().expect("a new tree");
+        assert_eq!(saved.version, SavedTree::VERSION);
+    }
+
     #[test]
     fn a_stale_tree_is_walked_and_said_to_be_stale() {
         let Some((first_run, out)) = stopped_mid_oracle() else {

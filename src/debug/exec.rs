@@ -476,10 +476,10 @@ enum FrameKind {
     /// An inlined `Call` body — a `Return` binds `bind` and resumes the caller.
     Call {
         bind: Option<Place>,
-        /// The frame's closing `}` label (story 16), pushed to `visited` only
-        /// when this frame is popped by a `Return` actually resuming the
-        /// caller — never on an `abort` inside it.
-        close_label: Label,
+        /// The frame's own closing line (story 16; `None` when the frame has none, ADR 0030
+        /// point 3), pushed to `visited` only when this frame is popped by a `Return`
+        /// actually resuming the caller — never on an `abort` inside it.
+        close_label: Option<Label>,
     },
 }
 
@@ -995,11 +995,10 @@ impl<'a> Executor<'a> {
                     frame,
                     bind,
                     body,
-                    frame_lines,
+                    frame_lines: _,
                     arg_lines,
                 } => {
                     st.visited.push(*label);
-                    st.visited.push(frame_lines.0);
                     if let Some((first, last)) = *arg_lines {
                         st.visited.extend(first..=last);
                     }
@@ -1014,7 +1013,7 @@ impl<'a> Executor<'a> {
                         ip: 0,
                         kind: FrameKind::Call {
                             bind: bind.clone(),
-                            close_label: frame_lines.1,
+                            close_label: block.0[ip].own_close_line(),
                         },
                     });
                 }
@@ -1071,9 +1070,10 @@ impl<'a> Executor<'a> {
         loop {
             let popped = frames.pop().expect("a Call frame is on the stack");
             if let FrameKind::Call { bind, close_label } = popped.kind {
-                // lazy: the frame's closing `}` only runs when the call actually completes (a
-                // `return` resuming the caller) — not when it aborts inside.
-                st.visited.push(close_label);
+                // lazy: the frame's own closing line (`end_P_O:`) only runs when the call
+                // actually completes (a `return` resuming the caller) — not when it aborts
+                // inside. A frame with no such line has nothing to mark.
+                st.visited.extend(close_label);
                 if let Some(place) = bind {
                     let value = ret_val.unwrap_or_else(|| SmtExpr::Atom("mk-empty".to_string()));
                     self.bind_fresh(st, &place, value);
@@ -1951,6 +1951,12 @@ mod tests {
             let goto = line_of(&format!("goto {end};"));
             let label = line_of(&format!("{end}:"));
             assert_eq!(lines[label - 1].trim(), format!("{end}:"));
+            // story SE 42: no `{` line opens an inlined call
+            assert!(
+                lines.iter().all(|l| l.trim() != "{"),
+                "{}",
+                inl.listing.text
+            );
             let call = frame_opening(&inl.body.0, label).expect("a frame ends at the label");
             let indent = |l: usize| lines[l - 1].len() - lines[l - 1].trim_start().len();
             assert_eq!(
@@ -2023,6 +2029,7 @@ mod tests {
     }
 
     #[test]
+    /// Story SE 42: also the snapshot of an inlined call with no early return: no `{` or `}`.
     fn visited_lines_cover_the_whole_inlined_call_frame() {
         with_debug("example-projects/hello-world", "Proof", |th, auxs| {
             let gi = th.find_game_instance("medium_composition").unwrap();
@@ -2031,11 +2038,9 @@ mod tests {
 // game instance: medium_composition   (package instance: fwd, package: Fwd)
 UsefulOracle() -> (Integer, Bits(n)) {
     y <- invoke UsefulOracle()      // rand.UsefulOracle
-    {
         rand.ctr <- (rand.ctr + 1);
         rand <-$ Bits(n) sample-name samplepoint;
         y <- (rand.ctr, rand);  // return from rand.UsefulOracle
-    }
     return y;
 }
 ";
@@ -2045,12 +2050,12 @@ UsefulOracle() -> (Integer, Bits(n)) {
             let paths = execute(&inl, gi, si, Side::Left, None).unwrap();
             assert_eq!(paths.len(), 1);
             let p = &paths[0];
-            assert_eq!(p.terminal.label(), 9);
+            assert_eq!(p.terminal.label(), 7);
             assert!(!p.terminal.is_abort());
-            // L3 call, L4 `{`, L5-7 callee body, L8 `}`, L9 the entry return.
+            // L3 call, L4-6 callee body (no braces, story SE 42), L7 the entry return.
             // No argument rows (0-arg oracle) and the comment/signature/final
-            // `}` (L1, L2, L10) are structural, not part of the callee frame.
-            assert_eq!(p.lines, vec![(3, 9)]);
+            // `}` (L1, L2, L8) are structural, not part of the callee frame.
+            assert_eq!(p.lines, vec![(3, 7)]);
         });
     }
 

@@ -112,7 +112,7 @@ impl Plan<'_> {
             self.stmt(stmt);
             if always_exits(stmt) {
                 if let (Some(next), Some(last)) = (block.0.get(i + 1), block.0.last()) {
-                    self.hide(label_of(next), last_line(last));
+                    self.hide(next.label(), last.last_line());
                 }
                 return;
             }
@@ -207,36 +207,6 @@ fn always_exits(stmt: &InlStmt) -> bool {
             None => block_exits(then) && block_exits(els),
         },
         _ => false,
-    }
-}
-
-/// The first line of `stmt`.
-fn label_of(stmt: &InlStmt) -> Label {
-    match stmt {
-        InlStmt::Assign { label, .. }
-        | InlStmt::Sample { label, .. }
-        | InlStmt::Unwrap { label, .. }
-        | InlStmt::Branch { label, .. }
-        | InlStmt::Call { label, .. }
-        | InlStmt::OpenCall { label, .. }
-        | InlStmt::Return { label, .. }
-        | InlStmt::Abort { label } => *label,
-    }
-}
-
-/// The last line of `stmt`: the closing line of a branch or an inlined call.
-fn last_line(stmt: &InlStmt) -> Label {
-    match stmt {
-        InlStmt::Branch {
-            label,
-            then_lines,
-            else_lines,
-            ..
-        } => else_lines
-            .or(*then_lines)
-            .map_or(*label, |(_, close)| close),
-        InlStmt::Call { frame_lines, .. } => frame_lines.1,
-        other => label_of(other),
     }
 }
 

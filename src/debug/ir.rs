@@ -33,8 +33,9 @@
 //!
 //! A callee's `return` prints as `bind <- e;  // return from P.O`. An early
 //! return (see [`super::inline_rules`]) prints on the same one line as
-//! `bind <- e; goto end_P_O;  // returns from P.O`, and the frame's closing
-//! `}` becomes `end_P_O:`, so `frame_lines` ends at the label line. The IR does
+//! `bind <- e; goto end_P_O;  // returns from P.O`, and the frame ends with the
+//! line `end_P_O:`, so `frame_lines` ends at the label line. A frame with no early
+//! return has no closing line: an inlined call has no braces (ADR 0030 point 3). The IR does
 //! not change: a `Return` in a frame still resumes the caller.
 //!
 //! # Locals vs. state
@@ -161,11 +162,12 @@ pub enum InlStmt {
         frame: FrameInfo,
         bind: Option<Place>,
         body: InlBlock,
-        /// `{`, the `param <- arg;` bindings and the closing `}` of the
-        /// inlined frame: `(first, last)` — `first` is the `{`, `last` the `}`.
-        /// An EasyCrypt listing (`crate::writers::easycrypt::lower`) has no
-        /// braces there: `first` is the call line itself and `last` the
-        /// `ec_r<N> <- ec_result;` line that binds the callee's result.
+        /// The lines of the inlined frame, `(first, last)`. `first` is the call line itself
+        /// (there are no braces, ADR 0030 point 3). `last` is the frame's own closing line
+        /// when it has one: `end_P_O:` after an early return, or in an EasyCrypt listing
+        /// (`crate::writers::easycrypt::lower`) the `ec_r<N> <- ec_result;` line that binds
+        /// the callee's result. Otherwise `last` is the last line of the frame (the last
+        /// body, argument or call line); see [`InlStmt::own_close_line`].
         frame_lines: (Label, Label),
         /// The argument-binding rows, `(first, last)`; `None` for a 0-arg
         /// oracle.
@@ -190,6 +192,63 @@ pub enum InlStmt {
     },
     /// Global terminal — aborts the whole oracle regardless of frame depth.
     Abort { label: Label },
+}
+
+impl InlStmt {
+    /// The first line of the statement.
+    pub fn label(&self) -> Label {
+        match self {
+            InlStmt::Assign { label, .. }
+            | InlStmt::Sample { label, .. }
+            | InlStmt::Unwrap { label, .. }
+            | InlStmt::Branch { label, .. }
+            | InlStmt::Call { label, .. }
+            | InlStmt::OpenCall { label, .. }
+            | InlStmt::Return { label, .. }
+            | InlStmt::Abort { label } => *label,
+        }
+    }
+
+    /// The last line of the statement: the closing line of a branch, the last line of an
+    /// inlined call's frame, else the statement's own line.
+    pub fn last_line(&self) -> Label {
+        match self {
+            InlStmt::Branch {
+                label,
+                then_lines,
+                else_lines,
+                ..
+            } => else_lines
+                .or(*then_lines)
+                .map_or(*label, |(_, close)| close),
+            InlStmt::Call { frame_lines, .. } => frame_lines.1,
+            other => other.label(),
+        }
+    }
+
+    /// The closing line of an inlined call's frame when the frame has a line of its own
+    /// (`end_P_O:`, or the result line of an EasyCrypt listing): it runs when the call
+    /// returns. `None` for a frame that ends at its last body, argument or call line, and
+    /// for every other statement.
+    pub fn own_close_line(&self) -> Option<Label> {
+        let InlStmt::Call {
+            label,
+            body,
+            frame_lines,
+            arg_lines,
+            ..
+        } = self
+        else {
+            return None;
+        };
+        let inner_end = body
+            .0
+            .last()
+            .map(InlStmt::last_line)
+            .or(arg_lines.map(|(_, last)| last))
+            .unwrap_or(*label);
+        (frame_lines.1 > inner_end).then_some(frame_lines.1)
+    }
 }
 
 #[allow(clippy::large_enum_variant)]
@@ -891,8 +950,6 @@ impl<'c> Inliner<'c> {
         let label = self.emit(indent, &content);
         self.record_site(label, SiteKind::Call, &content, span, caller, depth);
 
-        let open_label = self.emit(indent, "{");
-
         let callee_frame = Frame {
             frame_id,
             pkg_inst_name: target_pkg_inst.name.clone(),
@@ -930,12 +987,12 @@ impl<'c> Inliner<'c> {
             indent + 1,
             true,
         )?;
-        // a frame with an early return ends at the label its `goto`s jump to
-        let close = callee_frame
-            .end
-            .get()
-            .map_or("}".to_string(), |l| format!("{l}:"));
-        let close_label = self.emit(indent, &close);
+        // no braces (ADR 0030 point 3): a frame with an early return ends at the label its
+        // `goto`s jump to; any other frame ends at its own last line
+        let close_label = match callee_frame.end.get() {
+            Some(end) => self.emit(indent, &format!("{end}:")),
+            None => self.line,
+        };
 
         Ok(InlStmt::Call {
             label,
@@ -948,7 +1005,7 @@ impl<'c> Inliner<'c> {
             },
             bind,
             body,
-            frame_lines: (open_label, close_label),
+            frame_lines: (label, close_label),
             arg_lines,
         })
     }

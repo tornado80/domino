@@ -602,7 +602,9 @@ pub struct SavedTree {
 }
 
 impl SavedTree {
-    pub const VERSION: u32 = 1;
+    /// Version 2 (story SE 42): an inlined call of the debugger listing has no braces, so the
+    /// labels of a version 1 tree point at other lines.
+    pub const VERSION: u32 = 2;
 
     /// A fresh [`SavedTree::id`]: the time and the process, unique to every tree written.
     pub fn new_id() -> String {
@@ -1252,10 +1254,19 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("Eq_L_R.A.tree.json");
         let mut newer = serde_json::to_value(saved_tree()).unwrap();
-        newer["version"] = 2.into();
+        newer["version"] = 3.into();
         std::fs::write(&path, newer.to_string()).unwrap();
         let err = SavedTree::read(&path).unwrap_err().to_string();
-        assert!(err.contains("version 2"), "{err}");
+        assert!(err.contains("version 3"), "{err}");
+        // story SE 42: the labels of a version 1 tree are no longer the listing's labels
+        let mut older = serde_json::to_value(saved_tree()).unwrap();
+        older["version"] = 1.into();
+        std::fs::write(&path, older.to_string()).unwrap();
+        let err = SavedTree::read(&path).unwrap_err().to_string();
+        assert!(
+            err.contains("version 1, but this Domino reads version 2"),
+            "{err}"
+        );
         std::fs::write(&path, "{ not json").unwrap();
         assert!(SavedTree::read(&path).is_err());
     }
