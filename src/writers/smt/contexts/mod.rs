@@ -63,10 +63,8 @@ fn emit_base_declarations(types: impl IntoIterator<Item = Type>) -> Vec<SmtExpr>
                 TypeKind::Tuple(inner_tys) => inner_tys.iter().for_each(|ty| self.add_type(ty)),
                 // a call record is declared as a datatype of its own
                 TypeKind::UserDefined(UserDefinedType::CallRecord(_)) => {}
-                TypeKind::UserDefined(name) => {
-                    if self.seen.insert(name.to_string()) {
-                        self.user_defined.push(name.to_string());
-                    }
+                TypeKind::UserDefined(name) if self.seen.insert(name.to_string()) => {
+                    self.user_defined.push(name.to_string());
                 }
                 _ => {}
             }
