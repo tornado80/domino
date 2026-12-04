@@ -622,11 +622,16 @@ fn debug_game<P: project::Project>(
     root: &std::path::Path,
     composition: &str,
 ) -> Result<(), Error> {
-    use sspverif::debug::game_run::{assumption_line, game_oracles, run_game_command};
+    use sspverif::debug::game_run::{assumption_line, game_runs, run_game_command};
     use sspverif::debug::index::Level;
     use sspverif::debug::side_run::StateOwner;
 
-    let oracles = game_oracles(project, composition, d.oracle.as_deref())?;
+    let runs = game_runs(
+        project,
+        composition,
+        d.oracle.as_deref(),
+        d.claim.as_deref(),
+    )?;
     if let Some(line) = assumption_line(project, composition) {
         println!("{line}");
     }
@@ -634,12 +639,12 @@ fn debug_game<P: project::Project>(
         composition: composition.to_string(),
     };
     let owner = StateOwner::Composition(composition.to_string());
-    debug_free(d, root, &owner, &oracles, &level, |run| {
+    debug_free(d, root, &owner, &runs, &level, |game_run, run| {
         run_game_command(
             project,
             composition,
-            run.oracle,
-            d.claim.as_deref(),
+            &game_run.oracle,
+            game_run.claim.as_deref(),
             run.opts,
             run.backend,
             root,
@@ -668,11 +673,11 @@ fn debug_package<P: project::Project>(
         package: package.to_string(),
     };
     let owner = StateOwner::Package(package.to_string());
-    debug_free(d, root, &owner, &oracles, &level, |run| {
+    debug_free(d, root, &owner, &oracles, &level, |oracle, run| {
         run_package_command(
             project,
             package,
-            run.oracle,
+            oracle,
             d.claim.as_deref(),
             run.opts,
             run.backend,
@@ -686,24 +691,24 @@ fn debug_package<P: project::Project>(
 /// What [`debug_free`] gives to the run of one oracle.
 #[cfg(feature = "cvc5-lib")]
 struct FreeOracle<'r> {
-    oracle: &'r str,
     opts: &'r sspverif::debug::lockstep_run::LockstepDebugOptions,
     backend: &'r sspverif::util::smtsolver::cvc5lib::Cvc5LibBackend,
     observer: &'r mut dyn sspverif::debug::progress::DebugObserver,
     stop: &'r std::sync::atomic::AtomicBool,
 }
 
-/// The runs with no theorem (`--game`, `--package`): `run` for each of `oracles`, one after
+/// The runs with no theorem (`--game`, `--package`): `run` for each of `runs`, one after
 /// another, with one line for each; then the index of `level`. With `--oracle`, it updates
 /// only the indexes that exist. Exits non-zero when a check fails or a run stops early.
 #[cfg(feature = "cvc5-lib")]
-fn debug_free(
+fn debug_free<T>(
     d: &Debug,
     root: &std::path::Path,
     owner: &sspverif::debug::side_run::StateOwner,
-    oracles: &[String],
+    runs: &[T],
     level: &sspverif::debug::index::Level,
     mut run: impl FnMut(
+        &T,
         FreeOracle<'_>,
     ) -> Result<
         sspverif::debug::lockstep_run::LockstepRun,
@@ -727,15 +732,17 @@ fn debug_free(
          (Ctrl-C again to abort now)",
     );
     let mut entries = Vec::new();
-    for oracle in oracles {
+    for item in runs {
         let mut observer = debug_observer(d.progress);
-        let result = run(FreeOracle {
-            oracle,
-            opts: &opts,
-            backend: &backend,
-            observer: observer.as_mut(),
-            stop: &stop,
-        })?;
+        let result = run(
+            item,
+            FreeOracle {
+                opts: &opts,
+                backend: &backend,
+                observer: observer.as_mut(),
+                stop: &stop,
+            },
+        )?;
         drop(observer);
         let entry = one_sided_entry(&result, owner);
         println!("{}", entry.one_line());

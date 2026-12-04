@@ -65,13 +65,13 @@ does not know subgame invariants yet.
 
 ## 3. Tests first
 
-- [ ] Red: a small composition `A → B → C`, with a package `R` outside that also calls `C`, and a
+- [x] Red: a small composition `A → B → C`, with a package `R` outside that also calls `C`, and a
       subgame invariant `packages (B)`. The debugger walks exactly the entry points `prove`
       checks: the calls into `B`, and `R → C`. Assert the list.
-- [ ] A subgame invariant that a call into `C` from `R` breaks is reported on that entry point.
-- [ ] A lemma with a subgame invariant as a dependency gives the error, not a panic.
-- [ ] Debug and `prove` verdicts agree on the fixture, claim by claim.
+- [x] A subgame invariant that a call into `C` from `R` breaks is reported on that entry point.
+- [x] A lemma with a subgame invariant as a dependency gives the error, not a panic.
+- [x] Debug and `prove` verdicts agree on the fixture, claim by claim.
 
 ## 4. Acceptance
 
-- [ ] All tests green. CRAP gate on the diff.
+- [x] All tests green. CRAP gate on the diff.

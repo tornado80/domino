@@ -98,6 +98,17 @@ pub enum Error {
         /// the declared name with the smallest edit distance, when it is close
         nearest: Option<String>,
     },
+    #[error("{role} of oracle {oracle_name} in the equivalence of {left_game_inst_name} and {right_game_inst_name} names an invariant")]
+    #[diagnostic(help(
+        "package, game and subgame invariants are built-in dependencies of every claim: \
+         remove the name from the proof"
+    ))]
+    ClaimNamesInvariant {
+        role: String,
+        oracle_name: String,
+        left_game_inst_name: String,
+        right_game_inst_name: String,
+    },
     #[error("{role} of oracle {oracle_name} in the equivalence of {left_game_inst_name} and {right_game_inst_name} names a helper function (define-fun), not a relation or a lemma")]
     ClaimNamesHelper {
         role: String,

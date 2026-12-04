@@ -36,6 +36,25 @@
 - The model text of a failing claim has `; cardinality of TypeParam_… is N` and elements
   `@TypeParam_…_k`. Fixture: `testdata/type-params` (`C` verifies, `Wrong` fails, package `P`).
 
+### Inherited from story 40
+
+- `subgame_exports` and the checks are in `src/game_invariant/subgame.rs`. `checks(eqctx, comp,
+  selected)` gives one `Check { subgame, comp, claims }` for the game invariants (on the exports)
+  and one for each subgame invariant (on its entry points). `comp` is the composition with the
+  entry points as its exports; build its free theorem with `composition_theorem(&check.comp)`.
+  `domino prove --game` (`prove.rs`) and `domino debug --game` (`debug/game_run.rs`) both use it.
+- `debug::game_run::game_runs(project, C, oracle, claim)` gives the runs `(oracle, claim)`: a
+  subgame entry point runs with the subgame invariant as its claim and writes into
+  `!game!/C/<entry>/<invariant>/`. `run_game_command` with no claim walks only the exports.
+- `prove --game` has one UI row per check: `C`, then `C subgame <name>`.
+- `EquivalenceContext::left_subgame_packages(claim_name)` gives the package list of a subgame
+  invariant. A proof that names an invariant gives `Error::ClaimNamesInvariant`.
+- Every equivalence claim except `no-abort`, `equal-aborts` and the invariant claims assumes
+  all invariants on the new states (`claim_own_dependency_names` names them for the debugger).
+- An equivalence still checks a subgame invariant on all of its oracles.
+- Fixture: `testdata/subgame` (`G`: `a -> b -> c`, `r -> c`; invariants `calls`, `wone`,
+  `small`; `small` fails on the entry point `Set`).
+
 ## 1. Why this story exists
 
 A package invariant has two meanings: for the template, with open calls (this branch), and in

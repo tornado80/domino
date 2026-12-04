@@ -22,6 +22,18 @@ use crate::{
     },
 };
 
+/// Whether a claim of this kind assumes every invariant on the new states (ADR 0028): each claim
+/// does, except `no-abort`, `equal-aborts` and the invariant claims themselves (they are what
+/// the assumption rests on).
+fn assumes_new_state_invariants(kind: ClaimKind) -> bool {
+    !matches!(
+        kind,
+        ClaimKind::BuiltIn(BuiltInFact::NoAbort | BuiltInFact::EqualAborts)
+            | ClaimKind::PackageInvariant { .. }
+            | ClaimKind::GameInvariant { .. }
+    )
+}
+
 impl RandomnessMappingInjectivityCheck {
     /// Emits the smt code that searches for a counterexample to injectivity of the randomness
     /// mapping relation on the given component.
@@ -358,11 +370,22 @@ impl<'a> EquivalenceContext<'a> {
             }
         };
 
-        let dep_calls: Vec<_> = claim
+        let mut dep_calls: Vec<_> = claim
             .dependencies()
             .iter()
             .map(|dep: &ResolvedDependency| build_new_call(dep.name(), dep.kind()))
             .collect();
+        // ADR 0028: every invariant on the new states is a built-in dependency of a claim
+        if assumes_new_state_invariants(claim.kind()) {
+            dep_calls.extend(
+                self.invariant_names(InvariantSide::Left)
+                    .map(|name| build_left_invariant_new_call(&name)),
+            );
+            dep_calls.extend(
+                self.invariant_names(InvariantSide::Right)
+                    .map(|name| build_right_invariant_new_call(&name)),
+            );
+        }
 
         let postcond_call = build_new_call(claim.name(), claim.kind());
 
@@ -372,31 +395,45 @@ impl<'a> EquivalenceContext<'a> {
         ];
 
         dependencies_code.extend(
-            self.left_invariants
-                .iter()
-                .filter_map(|stmt| match stmt.kind {
-                    SmtStatementKind::GameInvariant { .. }
-                    | SmtStatementKind::SubGameInvariant { .. }
-                    | SmtStatementKind::PackageInvariant { .. } => {
-                        Some(build_left_invariant_old_call(&stmt.kind.name()))
-                    }
-                    _ => None,
-                }),
+            self.invariant_names(InvariantSide::Left)
+                .map(|name| build_left_invariant_old_call(&name)),
         );
         dependencies_code.extend(
-            self.right_invariants
-                .iter()
-                .filter_map(|stmt| match stmt.kind {
-                    SmtStatementKind::GameInvariant { .. }
-                    | SmtStatementKind::SubGameInvariant { .. }
-                    | SmtStatementKind::PackageInvariant { .. } => {
-                        Some(build_right_invariant_old_call(&stmt.kind.name()))
-                    }
-                    _ => None,
-                }),
+            self.invariant_names(InvariantSide::Right)
+                .map(|name| build_right_invariant_old_call(&name)),
         );
 
         (dependencies_code, dep_calls, postcond_call)
+    }
+
+    /// The claim names of the package, game and subgame invariants of one game instance, in
+    /// declaration order.
+    fn invariant_names(&self, side: InvariantSide) -> impl Iterator<Item = String> + '_ {
+        let stmts = match side {
+            InvariantSide::Left => &self.left_invariants,
+            InvariantSide::Right => &self.right_invariants,
+        };
+        stmts.iter().filter_map(|stmt| match stmt.kind {
+            SmtStatementKind::GameInvariant { .. }
+            | SmtStatementKind::SubGameInvariant { .. }
+            | SmtStatementKind::PackageInvariant { .. } => Some(stmt.kind.name()),
+            _ => None,
+        })
+    }
+
+    /// The package list of the subgame invariant with claim name `claim_name` of the left game
+    /// instance; `None` for a game invariant of the whole composition (or no invariant).
+    pub(crate) fn left_subgame_packages(&self, claim_name: &str) -> Option<&[String]> {
+        self.left_invariants
+            .iter()
+            .find_map(|stmt| match &stmt.kind {
+                SmtStatementKind::SubGameInvariant { packages, .. }
+                    if stmt.kind.name() == claim_name =>
+                {
+                    Some(packages.as_slice())
+                }
+                _ => None,
+            })
     }
 
     /// The single-refutation claim assertion `prove` uses:
@@ -462,6 +499,18 @@ impl<'a> EquivalenceContext<'a> {
             .collect()
     }
 
+    /// The names of what [`emit_claim_own_assumptions`](Self::emit_claim_own_assumptions)
+    /// asserts, in its order: the claim's declared dependencies, then the invariants on the new
+    /// states that the claim assumes as built-in dependencies (ADR 0028).
+    pub(crate) fn claim_own_dependency_names(&self, claim: &ResolvedClaim) -> Vec<String> {
+        let mut names = claim.dependency_names();
+        if assumes_new_state_invariants(claim.kind()) {
+            names.extend(self.invariant_names(InvariantSide::Left));
+            names.extend(self.invariant_names(InvariantSide::Right));
+        }
+        names
+    }
+
     /// `(assert (not <goal>))` — the refutation the debugger checks at a terminal pair,
     /// once the assumptions from [`emit_claim_assumptions`](Self::emit_claim_assumptions)
     /// are already on the stack.
@@ -493,8 +542,9 @@ impl<'a> EquivalenceContext<'a> {
                         SmtStatementKind::PackageInvariant { .. } => {
                             ClaimKind::PackageInvariant { side }
                         }
-                        // until the debugger walks the entry points of a subgame (story 40),
-                        // a subgame invariant is checked on every oracle of the composition
+                        // an equivalence checks a subgame invariant on each of its oracles;
+                        // `domino prove --game` and `domino debug --game` check it on the entry
+                        // points of its subgame (ADR 0028, story 40)
                         SmtStatementKind::GameInvariant { .. }
                         | SmtStatementKind::SubGameInvariant { .. } => {
                             ClaimKind::GameInvariant { side }
@@ -1466,5 +1516,25 @@ mod story74_tests {
                 assert!(smt.contains(&fact), "{fact} missing in {smt}");
             }
         }
+    }
+
+    #[test]
+    fn every_claim_but_the_abort_facts_and_the_invariants_assumes_the_new_state_invariants() {
+        use super::assumes_new_state_invariants;
+        use crate::theorem::{BuiltInFact, ClaimKind, InvariantSide};
+        assert!(assumes_new_state_invariants(ClaimKind::StateRelation));
+        assert!(assumes_new_state_invariants(ClaimKind::ProjectLemma));
+        assert!(assumes_new_state_invariants(ClaimKind::BuiltIn(
+            BuiltInFact::SameOutput
+        )));
+        assert!(!assumes_new_state_invariants(ClaimKind::BuiltIn(
+            BuiltInFact::NoAbort
+        )));
+        assert!(!assumes_new_state_invariants(ClaimKind::BuiltIn(
+            BuiltInFact::EqualAborts
+        )));
+        assert!(!assumes_new_state_invariants(ClaimKind::GameInvariant {
+            side: InvariantSide::Left
+        }));
     }
 }

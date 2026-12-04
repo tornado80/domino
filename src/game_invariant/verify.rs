@@ -7,7 +7,6 @@ use rayon::iter::{IntoParallelRefIterator, ParallelIterator};
 
 use crate::{
     debug::claims::ClaimQuery,
-    invariant_claim::select,
     package::Composition,
     project::Project,
     theorem::ResolvedClaim,
@@ -17,8 +16,9 @@ use crate::{
 };
 
 use super::error::{ClaimFailedError, Error, Result};
-use super::free::{claims, oracle_frame};
+use super::free::oracle_frame;
 use super::lookup::{check_export, export_names};
+use super::subgame::Check;
 
 /// The name the game invariant checks appear under in the UI, in place of a theorem name.
 pub(crate) const UI_SECTION_NAME: &str = "Game Invariants";
@@ -72,20 +72,19 @@ pub(crate) fn assumption_line(packages: &[String]) -> Option<String> {
     ))
 }
 
-/// Proves the game invariants of one composition, on the free composition of
+/// Proves the claims of one [`Check`] of a composition, on the free composition of
 /// [`super::free`], for every value of its parameters.
 ///
-/// `eqctx` is the context of `C` against `C$side`, with the invariants loaded. Only the left
-/// side is read: the encoding is that of the side tree.
+/// `eqctx` is the context of `check.comp` against its copy, with the invariants loaded. Only
+/// the left side is read: the encoding is that of the side tree.
 pub(crate) struct GameInvariantSmtDriver<'a, Backend: SmtSolverBackend + Sync, Proj: Project + Sync>
 {
     eqctx: &'a EquivalenceContext<'a>,
-    comp: &'a Composition,
+    check: &'a Check,
     project: &'a Proj,
     backend: &'a Backend,
     transcript: bool,
     req_oracle: Option<&'a str>,
-    req_claim: Option<&'a str>,
     parallel: usize,
     invariant_start_only: bool,
 }
@@ -93,28 +92,25 @@ pub(crate) struct GameInvariantSmtDriver<'a, Backend: SmtSolverBackend + Sync, P
 impl<'a, Backend: SmtSolverBackend + Sync, Proj: Project + Sync>
     GameInvariantSmtDriver<'a, Backend, Proj>
 {
-    /// `req_claim` is the `--claim` pattern on the declared game invariant names
-    /// ([`crate::invariant_claim`]); `None` proves every game invariant.
+    /// `req_oracle` must be an export of `check.comp` (an entry point of the check).
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn new(
         eqctx: &'a EquivalenceContext<'a>,
-        comp: &'a Composition,
+        check: &'a Check,
         project: &'a Proj,
         backend: &'a Backend,
         transcript: bool,
         req_oracle: Option<&'a str>,
-        req_claim: Option<&'a str>,
         parallel: usize,
         invariant_start_only: bool,
     ) -> Self {
         Self {
             eqctx,
-            comp,
+            check,
             project,
             backend,
             transcript,
             req_oracle,
-            req_claim,
             parallel,
             invariant_start_only,
         }
@@ -127,9 +123,9 @@ impl<'a, Backend: SmtSolverBackend + Sync, Proj: Project + Sync>
         if self.invariant_start_only {
             return Ok(vec![ClaimGroup::InvariantStart]);
         }
-        let oracle_names = export_names(self.comp);
+        let oracle_names = export_names(&self.check.comp);
         if let Some(req_oracle) = self.req_oracle {
-            check_export(self.comp, req_oracle)?;
+            check_export(&self.check.comp, req_oracle)?;
             return Ok(vec![ClaimGroup::Oracle {
                 oracle_name: req_oracle.to_string(),
             }]);
@@ -143,19 +139,18 @@ impl<'a, Backend: SmtSolverBackend + Sync, Proj: Project + Sync>
             .collect())
     }
 
-    /// Verifies each claim group for the game invariants that `--claim` selects. Each query
-    /// still assumes all package and game invariants on the old state. The caller has made
-    /// sure that the composition has a game invariant.
-    pub(crate) fn verify<UI: TheoremUI + Send>(&self, ui: &mut UI) -> Result<()> {
-        let composition = self.comp.name.as_str();
+    /// Verifies each claim group for the claims of the check, in the UI row `row`. Each query
+    /// still assumes all package, game and subgame invariants on the old state.
+    pub(crate) fn verify<UI: TheoremUI + Send>(&self, ui: &mut UI, row: &str) -> Result<()> {
+        let composition = self.check.comp.name.as_str();
         let claim_groups = self.claim_groups()?;
-        let claims = select(claims(self.eqctx), self.req_claim, composition)?;
-        log::info!("verify: game invariants of {composition}");
+        let claims = &self.check.claims;
+        log::info!("verify: invariants of {row}");
 
         let ui = Arc::new(Mutex::new(ui));
         ui.lock().unwrap().proofstep_set_claim_groups_count(
             UI_SECTION_NAME,
-            composition,
+            row,
             claim_groups.len().try_into().unwrap(),
         );
 
@@ -166,7 +161,7 @@ impl<'a, Backend: SmtSolverBackend + Sync, Proj: Project + Sync>
             .install(|| {
                 claim_groups
                     .par_iter()
-                    .map(|group| self.verify_claim_group(ui.clone(), &claims, group))
+                    .map(|group| self.verify_claim_group(ui.clone(), row, claims, group))
                     .collect()
             });
 
@@ -217,10 +212,11 @@ impl<'a, Backend: SmtSolverBackend + Sync, Proj: Project + Sync>
     fn verify_claim_group<UI: TheoremUI + Send>(
         &self,
         ui: Arc<Mutex<&mut UI>>,
+        row: &str,
         claims: &[ResolvedClaim],
         group: &ClaimGroup,
     ) -> Result<()> {
-        let composition = self.comp.name.as_str();
+        let composition = row;
         let group_name = group.ui_name();
         ui.lock().unwrap().start_claim_group(
             UI_SECTION_NAME,
@@ -256,7 +252,7 @@ impl<'a, Backend: SmtSolverBackend + Sync, Proj: Project + Sync>
         group: &ClaimGroup,
         claim_name: &str,
     ) -> Result<()> {
-        let composition = self.comp.name.as_str();
+        let composition = self.check.comp.name.as_str();
         let group_name = group.ui_name();
         let process_err = |err| Error::prover_process(composition, group_name, err);
 

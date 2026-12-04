@@ -1,0 +1,10 @@
+package C {
+    state {
+        v: Integer,
+    }
+
+    oracle Set(x: Integer) -> Integer {
+        v <- x;
+        return v;
+    }
+}

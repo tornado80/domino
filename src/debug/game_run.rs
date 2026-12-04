@@ -25,43 +25,99 @@ use crate::debug::progress::DebugObserver;
 use crate::debug::side_run::{execute_free, FreeRun};
 use crate::game_invariant::error::Error as GameError;
 use crate::game_invariant::{
-    assumption_note, check_export, claims, composition_of, composition_theorem,
+    assumption_note, check_export, checks, claims, composition_of, composition_theorem, Check,
 };
 use crate::invariant_claim::select_exact;
+use crate::package::Composition;
 use crate::project::Project;
 use crate::transforms::theorem_transforms::EquivalenceTransform;
 use crate::transforms::TheoremTransform;
 use crate::util::smtsolver::SmtSolverBackend;
 use crate::writers::smt::contexts::EquivalenceContext;
 
-/// The oracles that `domino debug --game C [--oracle O]` runs: `O`, or every export of `C` in
-/// declaration order.
+/// One run of `domino debug --game C`: an oracle that a check walks, and the claim of the run.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GameRun {
+    /// An export of `C`, or an entry point of a subgame.
+    pub oracle: String,
+    /// `--claim`; for the entry point of a subgame, the subgame invariant.
+    pub claim: Option<String>,
+}
+
+/// The runs of `domino debug --game C [--oracle O] [--claim N]`: the oracles that `domino prove
+/// --game C` checks for the selected claims ([`checks`], ADR 0028). First each export of `C`
+/// for the game invariants, then each entry point of each subgame invariant, with the subgame
+/// invariant as its claim. `--oracle` keeps the runs of `O`.
 ///
-/// Errors: [`GameError::UnknownComposition`] and [`GameError::UnknownOracle`], as for
-/// `domino prove --game C`.
-pub fn game_oracles<P: Project>(
+/// Errors: [`GameError::UnknownComposition`], [`GameError::NoGameInvariant`],
+/// [`DebugError::NoInvariantMatches`] and [`GameError::UnknownOracle`] (it lists the exports of
+/// `C`), as for `domino prove --game C`.
+pub fn game_runs<P: Project>(
     project: &P,
     composition: &str,
     oracle: Option<&str>,
-) -> Result<Vec<String>, DebugError> {
-    let comp = composition_of(project, composition).map_err(Box::new)?;
-    match oracle {
-        Some(oracle) => {
-            check_export(comp, oracle).map_err(Box::new)?;
-            Ok(vec![oracle.to_string()])
-        }
-        None => Ok(crate::game_invariant::export_names(comp)),
+    claim: Option<&str>,
+) -> Result<Vec<GameRun>, DebugError> {
+    let (comp, checks) = selected_checks(project, composition, claim)?;
+    let runs: Vec<GameRun> = checks
+        .iter()
+        .flat_map(|check| {
+            let claim = check.subgame.as_deref().or(claim).map(str::to_string);
+            check.comp.exports.iter().map(move |export| GameRun {
+                oracle: export.name().to_string(),
+                claim: claim.clone(),
+            })
+        })
+        .filter(|run| oracle.is_none_or(|oracle| run.oracle == oracle))
+        .collect();
+    if let (Some(oracle), true) = (oracle, runs.is_empty()) {
+        check_export(comp, oracle).map_err(Box::new)?;
     }
+    Ok(runs)
+}
+
+/// The checks of composition `composition` ([`checks`]) for the game invariants that `claim`
+/// selects (all with `None`).
+///
+/// Errors: [`GameError::UnknownComposition`], [`GameError::NoGameInvariant`] and
+/// [`DebugError::NoInvariantMatches`].
+fn selected_checks<'p, P: Project>(
+    project: &'p P,
+    composition: &str,
+    claim: Option<&str>,
+) -> Result<(&'p Composition, Vec<Check>), DebugError> {
+    let comp = composition_of(project, composition).map_err(Box::new)?;
+    let (theorem, eq) = composition_theorem(comp);
+    let (theorem_eq, auxs_eq) = EquivalenceTransform.transform_theorem(&theorem)?;
+    let mut eqctx = EquivalenceContext::new(&eq, &theorem_eq, &auxs_eq);
+    eqctx.load_invariants(project)?;
+    let all = claims(&eqctx);
+    if all.is_empty() {
+        return Err(no_game_invariant(composition));
+    }
+    let selected = select_exact(all, claim, composition)?;
+    Ok((comp, checks(&eqctx, comp, selected)))
+}
+
+fn no_game_invariant(composition: &str) -> DebugError {
+    Box::new(GameError::NoGameInvariant {
+        composition: composition.to_string(),
+    })
+    .into()
 }
 
 /// Run one-sided execution of `oracle` of composition `composition` on the Domino listing, and
-/// write its artifacts and result record into [`game_run_dir`] under `root`. With `claim`, the
-/// run checks only the game invariant of that exact declared name; the paths are the same.
+/// write its artifacts and result record into [`game_run_dir`] under `root`. With no `claim`,
+/// the run checks the game invariants on an export of `C`. With `claim`, it checks only the
+/// invariant of that exact declared name; for a subgame invariant, `oracle` is an entry point
+/// of its subgame and the tree is the subgame tree: the entry oracle with the subgame below it
+/// inlined ([`GameRun`]).
 ///
-/// Errors: [`GameError::UnknownComposition`], [`GameError::UnknownOracle`],
-/// [`GameError::NoGameInvariant`] (the errors of `domino prove --game C`), and
-/// [`DebugError::NoInvariantMatches`] when no game invariant has the name `claim` (its help
-/// lists the game invariants of `C`). All come before any solver work.
+/// Errors: [`GameError::UnknownComposition`], [`GameError::UnknownOracle`] (it lists the
+/// oracles of the check), [`GameError::NoGameInvariant`] (the errors of
+/// `domino prove --game C`), and [`DebugError::NoInvariantMatches`] when no game invariant has
+/// the name `claim` (its help lists the game invariants of `C`). All come before any solver
+/// work.
 #[allow(clippy::too_many_arguments)]
 pub fn run_game_command<P, B>(
     project: &P,
@@ -79,20 +135,12 @@ where
     B: SmtSolverBackend,
 {
     let started = Instant::now();
-    let comp = composition_of(project, composition).map_err(Box::new)?;
-    check_export(comp, oracle).map_err(Box::new)?;
-    let (theorem, eq) = composition_theorem(comp);
+    let check = game_check(project, composition, claim)?;
+    check_export(&check.comp, oracle).map_err(Box::new)?;
+    let (theorem, eq) = composition_theorem(&check.comp);
     let (theorem_eq, auxs_eq) = EquivalenceTransform.transform_theorem(&theorem)?;
     let mut eqctx = EquivalenceContext::new(&eq, &theorem_eq, &auxs_eq);
     eqctx.load_invariants(project)?;
-    let all = claims(&eqctx);
-    if all.is_empty() {
-        return Err(Box::new(GameError::NoGameInvariant {
-            composition: composition.to_string(),
-        })
-        .into());
-    }
-    let selected = select_exact(all, claim, composition)?;
     let out = game_run_dir(root, composition, oracle, claim);
     let run = execute_free(
         FreeRun {
@@ -102,7 +150,7 @@ where
             oracle,
             listing: ListingKind::Domino,
             claim,
-            claims: selected,
+            claims: check.claims,
         },
         opts,
         backend,
@@ -111,13 +159,30 @@ where
         stop,
         started,
     )?;
-    if let Some(note) = assumption_note(comp) {
+    if let Some(note) = assumption_note(&check.comp) {
         let summary = out.join(Layout::Plain.summary());
         let mut text = std::fs::read_to_string(&summary)?;
         text.push_str(&format!("\n{note}\n"));
         std::fs::write(&summary, text)?;
     }
     Ok(run)
+}
+
+/// The check of a run with claim `claim`: the check of the subgame invariant `claim`, or the
+/// check of the game invariants (all of them, or `claim`).
+///
+/// Errors: as [`run_game_command`], except the oracle.
+fn game_check<P: Project>(
+    project: &P,
+    composition: &str,
+    claim: Option<&str>,
+) -> Result<Check, DebugError> {
+    let (_, checks) = selected_checks(project, composition, claim)?;
+    checks
+        .into_iter()
+        .next()
+        .filter(|check| claim.is_some() || check.subgame.is_none())
+        .ok_or_else(|| no_game_invariant(composition))
 }
 
 /// The line that names the package invariants which `domino debug --game C` assumes, as
@@ -288,17 +353,23 @@ mod tests {
     #[test]
     fn the_errors_of_prove_game_come_before_any_solver_work() {
         let project = project_in("testdata/debug/se25");
-        let unknown = game_oracles(&project, "Nope", None).unwrap_err();
+        let unknown = game_runs(&project, "Nope", None, None).unwrap_err();
         assert!(matches!(
             unknown,
             DebugError::GameInvariant(ref e) if matches!(**e, GameError::UnknownComposition { .. })
         ));
-        let oracle = game_oracles(&project, "S", Some("Nope")).unwrap_err();
+        let oracle = game_runs(&project, "S", Some("Nope"), None).unwrap_err();
         assert!(matches!(
             oracle,
             DebugError::GameInvariant(ref e) if matches!(**e, GameError::UnknownOracle { .. })
         ));
-        assert_eq!(game_oracles(&project, "S", None).unwrap(), ["O"]);
+        assert_eq!(
+            game_runs(&project, "S", None, None).unwrap(),
+            [GameRun {
+                oracle: "O".to_string(),
+                claim: None
+            }]
+        );
     }
 
     #[test]
@@ -324,5 +395,137 @@ mod tests {
         assert!(index.contains("O  !all-claims!  one-sided"), "{index}");
         assert!(index.contains("game S O [!all-claims!]"), "{index}");
         assert!(!index.contains("$Invariant"), "{index}");
+    }
+
+    fn subgame_run(oracle: &str, claim: Option<&str>, root: &Path) -> LockstepRun {
+        run_game_command(
+            &project_in("testdata/subgame"),
+            "G",
+            oracle,
+            claim,
+            &opts(),
+            &IncrementalCvc5Backend,
+            root,
+            &mut NopObserver,
+            None,
+        )
+        .unwrap()
+    }
+
+    /// `(oracle, claim)` of each failing claim of the run.
+    fn failures(run: &LockstepRun, oracle: &str) -> Vec<(String, String)> {
+        let mut failed: Vec<(String, String)> = run
+            .outcome
+            .pairs
+            .iter()
+            .flat_map(|p| p.claims.iter())
+            .filter(|c| !matches!(c.verdict, Verdict::Verified | Verdict::Unreachable { .. }))
+            .map(|c| (oracle.to_string(), c.claim.clone()))
+            .collect();
+        failed.dedup();
+        failed
+    }
+
+    fn runs_of(runs: &[GameRun]) -> Vec<(&str, Option<&str>)> {
+        runs.iter()
+            .map(|r| (r.oracle.as_str(), r.claim.as_deref()))
+            .collect()
+    }
+
+    #[test]
+    fn the_debugger_walks_the_entry_points_of_each_subgame() {
+        let project = project_in("testdata/subgame");
+        let runs = game_runs(&project, "G", None, None).unwrap();
+        assert_eq!(
+            runs_of(&runs),
+            [
+                ("Run", None),
+                ("Poke", None),
+                ("Step", Some("wone")),
+                ("Set", Some("wone")),
+                ("Step", Some("small")),
+                ("Set", Some("small")),
+            ]
+        );
+        let set = game_runs(&project, "G", Some("Set"), Some("small")).unwrap();
+        assert_eq!(runs_of(&set), [("Set", Some("small"))]);
+        // an entry point is not an export: the game invariants are not checked on it
+        let err = run_game_command(
+            &project,
+            "G",
+            "Set",
+            None,
+            &opts(),
+            &IncrementalCvc5Backend,
+            tempfile::tempdir().unwrap().path(),
+            &mut NopObserver,
+            None,
+        )
+        .unwrap_err();
+        assert!(matches!(
+            err,
+            DebugError::GameInvariant(ref e) if matches!(**e, GameError::UnknownOracle { .. })
+        ));
+    }
+
+    #[test]
+    fn a_subgame_invariant_broken_by_an_outside_call_fails_on_that_entry_point() {
+        let root = tempfile::tempdir().unwrap();
+        let set = subgame_run("Set", Some("small"), root.path());
+        assert_eq!(
+            failures(&set, "Set"),
+            [(
+                "Set".to_string(),
+                "subgame-invariant!small!G!b-c!".to_string()
+            )]
+        );
+        assert!(root.path().join("!game!/G/Set/small/index.html").exists());
+        let step = subgame_run("Step", Some("small"), root.path());
+        assert_eq!(failures(&step, "Step"), []);
+    }
+
+    #[test]
+    fn debug_and_prove_agree_claim_by_claim_on_the_subgame_fixture() {
+        use crate::game_invariant::error::Error as ProveError;
+        use crate::game_invariant::{prove_game, GameRequest};
+
+        let project = project_in("testdata/subgame");
+        let root = tempfile::tempdir().unwrap();
+        let mut debugged = Vec::new();
+        for run in game_runs(&project, "G", None, None).unwrap() {
+            let result = subgame_run(&run.oracle, run.claim.as_deref(), root.path());
+            debugged.extend(failures(&result, &run.oracle));
+        }
+
+        let req = GameRequest {
+            composition: "G",
+            oracle: None,
+            invariant_start: false,
+            claim: None,
+            transcript: false,
+            parallel: 1,
+        };
+        let Err(ProveError::Parallel { failed_claims, .. }) =
+            prove_game(&project, &IncrementalCvc5Backend, &req)
+        else {
+            panic!("prove --game G fails on `small`");
+        };
+        let proved: Vec<(String, String)> = failed_claims
+            .iter()
+            .map(|err| match err {
+                ProveError::ClaimFailed(failed) => {
+                    (failed.claim_group_name.clone(), failed.claim_name.clone())
+                }
+                other => panic!("{other}"),
+            })
+            .collect();
+        assert_eq!(debugged, proved);
+        assert_eq!(
+            proved,
+            [(
+                "Set".to_string(),
+                "subgame-invariant!small!G!b-c!".to_string()
+            )]
+        );
     }
 }

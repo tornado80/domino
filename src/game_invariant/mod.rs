@@ -13,6 +13,9 @@
 //!
 //! The package invariants are assumed. `domino prove --package P` proves them (ADR 0016).
 //!
+//! A subgame invariant is checked on the entry points of its subgame, not on the exports
+//! ([`subgame`], ADR 0028). Each check assumes all invariants of `C` on the old state.
+//!
 //! [`free`] owns the free composition (`C` and its copy `C$side`). The side tree of
 //! `domino easycrypt debug --game C` reads the same claims and base frame.
 
@@ -21,6 +24,7 @@ pub mod error;
 mod free;
 mod lookup;
 mod prove;
+mod subgame;
 mod verify;
 
 /// The line that names the package invariants which a game-invariant check of `comp`
@@ -32,5 +36,6 @@ pub(crate) fn assumption_note(comp: &crate::package::Composition) -> Option<Stri
 #[cfg(test)]
 pub(crate) use free::oracle_frame;
 pub(crate) use free::{base_frame, claims, composition_theorem, free_theorem};
-pub(crate) use lookup::{check_export, composition_of, export_names};
+pub(crate) use lookup::{check_export, composition_of};
 pub use prove::{prove_game, GameRequest};
+pub(crate) use subgame::{checks, Check};

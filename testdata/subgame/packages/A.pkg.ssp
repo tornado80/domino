@@ -1,0 +1,15 @@
+package A {
+    state {
+        calls: Integer,
+    }
+
+    import oracles {
+        Step() -> Integer,
+    }
+
+    oracle Run() -> Integer {
+        calls <- (calls + 1);
+        y <- invoke Step();
+        return y;
+    }
+}

@@ -24,6 +24,9 @@ struct Declarations<'a> {
     /// `(lemma name, oracle name)`
     lemmas: Vec<(&'a str, &'a str)>,
     helpers: Vec<&'a str>,
+    /// The declared and the claim names of the package, game and subgame invariants: built-in
+    /// dependencies of every claim (ADR 0028), never named in a proof.
+    invariants: Vec<String>,
 }
 
 impl<'a> Declarations<'a> {
@@ -39,10 +42,13 @@ impl<'a> Declarations<'a> {
                     Some(lemma) => decls.lemmas.push(lemma),
                     None => decls.helpers.push(name),
                 },
-                SmtStatementKind::PackageInvariant { .. }
-                | SmtStatementKind::GameInvariant { .. }
-                | SmtStatementKind::SubGameInvariant { .. }
-                | SmtStatementKind::Other => {}
+                SmtStatementKind::PackageInvariant { name, .. }
+                | SmtStatementKind::GameInvariant { name, .. }
+                | SmtStatementKind::SubGameInvariant { name, .. } => {
+                    decls.invariants.push(name.clone());
+                    decls.invariants.push(kind.name());
+                }
+                SmtStatementKind::Other => {}
             }
         }
         decls
@@ -60,6 +66,9 @@ impl<'a> Declarations<'a> {
         }
         if self.helpers.contains(&name) {
             return Err(Unresolved::Helper);
+        }
+        if self.invariants.iter().any(|invariant| invariant == name) {
+            return Err(Unresolved::Invariant);
         }
         Err(Unresolved::Undeclared {
             nearest: self.nearest(oracle, name),
@@ -135,6 +144,7 @@ fn hand_written_lemma(name: &str) -> Option<(&str, &str)> {
 #[derive(Debug, PartialEq)]
 enum Unresolved {
     Helper,
+    Invariant,
     Undeclared { nearest: Option<String> },
 }
 
@@ -160,8 +170,8 @@ impl EquivalenceContext<'_> {
     /// Resolves the kind of each claim and dependency of each oracle's proof tree, from the
     /// invariant files that `load_invariants` parsed. Stores the result in the context.
     ///
-    /// Errors: [`Error::UndeclaredClaimName`] (with the nearest declared name when one is close)
-    /// and [`Error::ClaimNamesHelper`].
+    /// Errors: [`Error::UndeclaredClaimName`] (with the nearest declared name when one is close),
+    /// [`Error::ClaimNamesHelper`] and [`Error::ClaimNamesInvariant`].
     pub(crate) fn resolve_claims(&mut self) -> Result<()> {
         let equivalence = self.equivalence();
         let decls = Declarations::from_kinds(self.all_invariant_stmts().map(|stmt| &stmt.kind));
@@ -175,6 +185,12 @@ impl EquivalenceContext<'_> {
                     let right_game_inst_name = equivalence.right_name().to_string();
                     match err {
                         Unresolved::Helper => Error::ClaimNamesHelper {
+                            role,
+                            oracle_name,
+                            left_game_inst_name,
+                            right_game_inst_name,
+                        },
+                        Unresolved::Invariant => Error::ClaimNamesInvariant {
                             role,
                             oracle_name,
                             left_game_inst_name,
@@ -358,5 +374,31 @@ mod tests {
         assert_eq!(edit_distance("relaton-keys", "relation-keys"), 1);
         assert_eq!(edit_distance("", "abc"), 3);
         assert_eq!(edit_distance("kitten", "sitting"), 3);
+    }
+
+    #[test]
+    fn a_dependency_on_an_invariant_is_an_error_not_a_panic() {
+        let kinds = vec![SmtStatementKind::SubGameInvariant {
+            name: "small".into(),
+            game: "G".into(),
+            packages: vec!["b".into(), "c".into()],
+        }];
+        let decls = Declarations::from_kinds(&kinds);
+        assert_eq!(decls.lookup("Set", "small"), Err(Unresolved::Invariant));
+        assert_eq!(
+            decls.lookup("Set", "subgame-invariant!small!G!b-c!"),
+            Err(Unresolved::Invariant)
+        );
+        let err = Error::ClaimNamesInvariant {
+            role: "dependency small of claim same-output".into(),
+            oracle_name: "Set".into(),
+            left_game_inst_name: "L".into(),
+            right_game_inst_name: "R".into(),
+        };
+        assert_eq!(
+            err.to_string(),
+            "dependency small of claim same-output of oracle Set in the equivalence of L and R \
+             names an invariant"
+        );
     }
 }

@@ -1,0 +1,15 @@
+package B {
+    state {
+        w: Integer,
+    }
+
+    import oracles {
+        Set(x: Integer) -> Integer,
+    }
+
+    oracle Step() -> Integer {
+        w <- 1;
+        y <- invoke Set(1);
+        return y;
+    }
+}

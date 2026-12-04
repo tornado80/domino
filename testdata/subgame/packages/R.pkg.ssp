@@ -1,0 +1,10 @@
+package R {
+    import oracles {
+        Set(x: Integer) -> Integer,
+    }
+
+    oracle Poke(x: Integer) -> Integer {
+        y <- invoke Set(x);
+        return y;
+    }
+}

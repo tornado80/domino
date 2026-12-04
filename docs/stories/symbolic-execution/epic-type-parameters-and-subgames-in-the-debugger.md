@@ -30,7 +30,7 @@ After this epic:
 | 1 | 37 | Merge `keks/ty-params` and cherry-pick the mangling fixes | `37-merge-keks-ty-params.md` | — | Done |
 | 2 | 38 | The type checker keeps a type parameter opaque | `38-a-type-parameter-is-opaque.md` | 37 | Done |
 | 3 | 39 | A free type parameter is an uninterpreted sort in a one-sided check | `39-a-free-type-parameter-is-an-uninterpreted-sort.md` | 37, 38 | Done |
-| 4 | 40 | The debugger checks subgame invariants on the subgame's entry points | `40-debug-subgame-invariants.md` | 37 | Open |
+| 4 | 40 | The debugger checks subgame invariants on the subgame's entry points | `40-debug-subgame-invariants.md` | 37 | Done |
 | 5 | 41 | `--game C --package inst`, claim names and the assumption set | `41-game-package-and-claim-names.md` | 40 | Open |
 | 6 | 42 | No braces around an inlined call in the debugger listing | `42-no-braces-around-an-inlined-call.md` | — | Open |
 | 7 | 43 | The pane manager: tree, two programs and a helper dock | `43-the-pane-manager.md` | — | Open |

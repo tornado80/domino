@@ -1,0 +1,24 @@
+composition G {
+    invariant: [ ./games/G.smt2 ]
+
+    instance a = A {}
+    instance b = B {}
+    instance c = C {}
+    instance r = R {}
+
+    compose {
+        adversary: {
+            Run: a,
+            Poke: r,
+        },
+        a: {
+            Step: b,
+        },
+        b: {
+            Set: c,
+        },
+        r: {
+            Set: c,
+        },
+    }
+}

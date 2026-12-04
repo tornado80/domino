@@ -28,9 +28,9 @@ impl IndicatifTheoremUI {
             None
         };
         let logger = env_logger::Builder::from_default_env().build();
-        LogWrapper::new(main_progress.clone(), logger)
-            .try_init()
-            .unwrap();
+        // a second UI in one process (two `prove --game` calls in one test binary) keeps the
+        // first logger
+        let _ = LogWrapper::new(main_progress.clone(), logger).try_init();
 
         IndicatifTheoremUI {
             main_progress,

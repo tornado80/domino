@@ -98,14 +98,11 @@ pub struct PartGoalView {
 impl ClaimQuery {
     pub fn of(eqctx: &EquivalenceContext<'_>, claim: &ResolvedClaim, oracle: &str) -> Self {
         let assumptions = eqctx.emit_claim_own_assumptions(claim, oracle);
-        debug_assert_eq!(assumptions.len(), claim.dependencies().len());
+        let names = eqctx.claim_own_dependency_names(claim);
+        debug_assert_eq!(assumptions.len(), names.len());
         Self {
             name: claim.name().to_string(),
-            dependencies: claim
-                .dependency_names()
-                .into_iter()
-                .zip(assumptions)
-                .collect(),
+            dependencies: names.into_iter().zip(assumptions).collect(),
             negated: eqctx.emit_claim_goal_negated(claim, oracle),
             parts: if claim.name() == "invariant" {
                 state_relation_parts(eqctx, oracle, state_relation_part)
