@@ -133,30 +133,26 @@ pub(crate) fn scope_checks(
     how: ClaimMatch,
 ) -> Result<Scoped> {
     let owner = scope.key();
-    let (checks, claim) = match scope.instance.as_deref() {
-        None => {
-            let all = scoped(eqctx, claims(eqctx));
-            if all.is_empty() {
-                return Err(Error::NoGameInvariant {
-                    composition: comp.name.clone(),
-                });
-            }
-            let selected = select_scoped(all, claim, &owner, how)?;
-            let short = claim.map(|_| selected[0].short.clone());
-            (checks(eqctx, comp, unscoped(selected)), short)
-        }
-        Some(instance) => {
-            let all = scoped(eqctx, instance_claims(eqctx, comp, instance)?);
-            let selected = select_scoped(all, claim, &owner, how)?;
-            let short = claim.map(|_| selected[0].short.clone());
-            (
-                vec![instance_check(comp, instance, unscoped(selected))],
-                short,
-            )
-        }
+    let all = match scope.instance.as_deref() {
+        None => claims(eqctx),
+        Some(instance) => instance_claims(eqctx, comp, instance)?,
+    };
+    if all.is_empty() {
+        return Err(Error::NoGameInvariant {
+            composition: comp.name.clone(),
+        });
+    }
+    let selected = select_scoped(scoped(eqctx, all), claim, &owner, how)?;
+    let short = claim.map(|_| selected[0].short.clone());
+    let checks = match scope.instance.as_deref() {
+        None => checks(eqctx, comp, unscoped(selected)),
+        Some(instance) => vec![instance_check(comp, instance, unscoped(selected))],
     };
     checks.iter().try_for_each(unique_entry_points)?;
-    Ok(Scoped { checks, claim })
+    Ok(Scoped {
+        checks,
+        claim: short,
+    })
 }
 
 /// The package-invariant claims of instance `instance` of `comp`.
