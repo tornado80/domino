@@ -990,33 +990,7 @@ impl<'a> Executor<'a> {
                     self.bind_unknown(st, bind.as_ref(), ty);
                 }
 
-                InlStmt::Call {
-                    label,
-                    frame,
-                    bind,
-                    body,
-                    frame_lines: _,
-                    arg_lines,
-                } => {
-                    st.visited.push(*label);
-                    if let Some((first, last)) = *arg_lines {
-                        st.visited.extend(first..=last);
-                    }
-                    for (key, ty, expr) in &frame.arg_bindings {
-                        let value = to_smt(st, expr);
-                        let id = self.fresh(st, base_of_key(key), ty);
-                        self.define(st, &id, value);
-                        st.locals.insert(key.clone(), id);
-                    }
-                    frames.push(Cursor {
-                        block: body,
-                        ip: 0,
-                        kind: FrameKind::Call {
-                            bind: bind.clone(),
-                            close_label: block.0[ip].own_close_line(),
-                        },
-                    });
-                }
+                call @ InlStmt::Call { .. } => self.enter_call(frames, st, call),
 
                 InlStmt::Return { label, value } => {
                     st.visited.push(*label);
@@ -1038,6 +1012,40 @@ impl<'a> Executor<'a> {
                 }
             }
         }
+    }
+
+    /// Enter the inlined call `call` (an [`InlStmt::Call`]): mark its call and argument lines,
+    /// bind the arguments in the callee's frame and push the frame of its body.
+    fn enter_call(&mut self, frames: &mut Vec<Cursor<'a>>, st: &mut SymState, call: &'a InlStmt) {
+        let InlStmt::Call {
+            label,
+            frame,
+            bind,
+            body,
+            arg_lines,
+            ..
+        } = call
+        else {
+            unreachable!("`enter_call` is called with an inlined call");
+        };
+        st.visited.push(*label);
+        if let Some((first, last)) = *arg_lines {
+            st.visited.extend(first..=last);
+        }
+        for (key, ty, expr) in &frame.arg_bindings {
+            let value = to_smt(st, expr);
+            let id = self.fresh(st, base_of_key(key), ty);
+            self.define(st, &id, value);
+            st.locals.insert(key.clone(), id);
+        }
+        frames.push(Cursor {
+            block: body,
+            ip: 0,
+            kind: FrameKind::Call {
+                bind: bind.clone(),
+                close_label: call.own_close_line(),
+            },
+        });
     }
 
     /// The bind of an open call (ADR 0017) gets a fresh constant with no definition: nothing is
