@@ -118,6 +118,7 @@ const activatable = (n, fn) => {
 };
 __EFFECT_JS__
 __LISTING_JS__
+__LINK_JS__
 __PANES_JS__
 // ---- the trace, indexed --------------------------------------------------
 const nodes = T.tree.nodes;
@@ -769,11 +770,20 @@ function targetLine(node, side, pair, cut) {
   return end ? endLine(side, end.label) : node[side].head.label;
 }
 
+// The anchors of linked scrolling (ADR 0030 point 2): the joint steps of the selected
+// path (the two heads of each node on it), then where each side stands.
+function anchorsOf(path, node, pair, cut) {
+  if (T.one_sided) return [];
+  return path.map(({ node: n }) => [n.left.head.label, n.right.head.label])
+    .concat([[targetLine(node, "left", pair, cut), targetLine(node, "right", pair, cut)]]);
+}
+
 function showListings(nodeIdx, childIdx) {
   const node = nodes[nodeIdx];
   const cut = childIdx != null ? node.children[childIdx] : null;
   const pair = node.pair && pairById.get(node.pair);
   const path = pathTo(nodeIdx);
+  Link.setAnchors(anchorsOf(path, node, cut ? null : pair, cut));
   SIDES.forEach(([side]) => {
     paintListing(listings[side], listingSpec(path, side, cut ? null : pair, cut));
     bringListingTo(listings[side], targetLine(node, side, cut ? null : pair, cut));
@@ -831,6 +841,7 @@ tree.addEventListener("keydown", e => {
       { id: "invariants", title: "Invariants", el: byId("cell-invariants") },
       { id: "overview", title: "Overview", el: byId("cell-overview") }],
   });
+  Link.init("lockstep", listings.left, T.one_sided ? null : listings.right);
 }
 // A click on a failing joint path in the Invariants tab selects its node in the tree.
 const nodeOfPair = new Map(T.pairs.map(p => [p.id, p.node]));

@@ -31,6 +31,7 @@ use crate::debug::panes::{INVARIANTS_JS, PANES_CSS, PANES_JS};
 use crate::debug::report::{
     EFFECT_JS, LISTING_CSS, LISTING_JS, VERDICTS_CSS, VERDICTS_JS, VIEWER_CSS,
 };
+use crate::debug::scroll_link::LINK_JS;
 
 /// What the Domino verdicts say about everything below one stuck point: how
 /// many joint paths lie below it, how each claim fared on them, and which state
@@ -176,6 +177,7 @@ pub fn render_html(
         .replace("__INVARIANTS_JS__", INVARIANTS_JS)
         .replace("__EFFECT_JS__", EFFECT_JS)
         .replace("__LISTING_JS__", LISTING_JS)
+        .replace("__LINK_JS__", LINK_JS)
         .replace("__VERDICTS_JS__", VERDICTS_JS)
         .replace("__VERDICTS_CSS__", VERDICTS_CSS)
         .replace("__ROLLUPS_JSON__", &escape(&rollups_json))
@@ -455,10 +457,18 @@ mod tests {
     #[test]
     fn the_pane_manager_and_the_persistent_listings_are_spliced_from_the_shared_code() {
         let page = render_html("{}", &[], &InvariantView::default(), false);
-        for shared in [PANES_CSS, PANES_JS, INVARIANTS_JS, LISTING_CSS, LISTING_JS] {
+        for shared in [
+            PANES_CSS,
+            PANES_JS,
+            INVARIANTS_JS,
+            LISTING_CSS,
+            LISTING_JS,
+            LINK_JS,
+        ] {
             assert!(page.contains(shared));
         }
-        assert!(!page.contains("__PANES_CSS__") && !page.contains("__INVARIANTS_JSON__"));
+        assert!(!page.contains("__PANES_CSS__") && !page.contains("__LINK_JS__"));
+        assert!(!page.contains("__INVARIANTS_JSON__"));
         for id in [
             "cell-tree",
             "cell-left",

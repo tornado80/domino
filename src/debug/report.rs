@@ -23,6 +23,7 @@ use crate::debug::driver::{
 use crate::debug::invariant_marks::{InvariantSource, InvariantView};
 use crate::debug::layout::Layout;
 use crate::debug::panes::{INVARIANTS_JS, PANES_CSS, PANES_JS};
+use crate::debug::scroll_link::LINK_JS;
 
 /// The spelling of `run`'s artifact names: prefixed with its strategy, so that both Domino
 /// strategies can write into one directory (story 19 §4.6).
@@ -499,6 +500,7 @@ fn render_html(trace_json: &str, invariants_json: &str) -> String {
         .replace("__INVARIANTS_JS__", INVARIANTS_JS)
         .replace("__EFFECT_JS__", EFFECT_JS)
         .replace("__LISTING_JS__", LISTING_JS)
+        .replace("__LINK_JS__", LINK_JS)
         .replace("__VERDICTS_JS__", VERDICTS_JS)
         .replace("__VERDICTS_CSS__", VERDICTS_CSS)
         .replace("__INVARIANTS_JSON__", &escape(invariants_json))
@@ -1094,6 +1096,7 @@ function renderDetail(lp, rp) {
 // ---- the listings: built once, repainted per selection (story 20) ---------
 
 __LISTING_JS__
+__LINK_JS__
 __PANES_JS__
 const listings = {
   left: makeListing(document.getElementById("cell-left"), `left · ${T.left_game} · ${T.oracle}`, T.left_listing || "", legend(), T.left_folded),
@@ -1102,7 +1105,9 @@ const listings = {
 
 // `lp` is the left path, or the synthetic row of a top-level left-branch prune;
 // `rp` is the right path or right-branch prune, or null.
+// The anchors of linked scrolling (ADR 0030 point 2): the oracle start and the two terminals.
 function showListings(lp, rp) {
+  Link.setAnchors(rp ? [[1, 1], [lp.terminal.label, rp.terminal.label]] : []);
   paintListing(listings.left, pathSpec(lp));
   bringListingTo(listings.left, lp.terminal.label);
   if (rp) {
@@ -1227,6 +1232,7 @@ Panes.init(byId("panes"), {
     { id: "invariants", title: "Invariants", el: byId("cell-invariants") },
     { id: "overview", title: "Overview", el: byId("cell-overview") }],
 });
+Link.init("sequential", listings.left, listings.right);
 // A click on a failing path in the Invariants tab selects that path in the tree.
 function pickPath(pid) {
   const row = [...tree.querySelectorAll(".rp")].find(r => String(r._pid) === pid);
@@ -2207,10 +2213,18 @@ mod tests {
     #[test]
     fn the_sequential_page_is_the_pane_manager_from_the_shared_code() {
         let page = render_html("{}", "{}");
-        for shared in [PANES_CSS, PANES_JS, INVARIANTS_JS, LISTING_CSS, LISTING_JS] {
+        for shared in [
+            PANES_CSS,
+            PANES_JS,
+            INVARIANTS_JS,
+            LISTING_CSS,
+            LISTING_JS,
+            LINK_JS,
+        ] {
             assert!(page.contains(shared));
         }
-        assert!(!page.contains("__PANES_JS__") && !page.contains("__INVARIANTS_JSON__"));
+        assert!(!page.contains("__PANES_JS__") && !page.contains("__LINK_JS__"));
+        assert!(!page.contains("__INVARIANTS_JSON__"));
         for id in [
             "cell-tree",
             "cell-left",
