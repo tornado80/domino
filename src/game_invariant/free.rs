@@ -40,6 +40,7 @@ pub(crate) fn composition_theorem<'a>(comp: &Composition) -> (Theorem<'a>, Equiv
     }
     let empty = Theorem {
         name: theorem_name(&comp.name),
+        types: Vec::new(),
         consts: Vec::new(),
         instances: Vec::new(),
         assumptions: Vec::new(),

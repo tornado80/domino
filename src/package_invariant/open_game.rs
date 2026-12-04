@@ -72,6 +72,7 @@ pub(crate) fn open_game_theorem<'a>(pkg: &Package) -> Theorem<'a> {
         exports,
         name: game_name.clone(),
         consts: game_consts.clone(),
+        type_params: vec![],
         invariants: vec![],
         // the game has no source of its own; point at the package
         file_name: pkg.file_name.clone(),
@@ -124,6 +125,7 @@ pub(crate) fn open_game_theorem<'a>(pkg: &Package) -> Theorem<'a> {
 
     Theorem {
         name: theorem_name,
+        types: vec![],
         consts: theorem_consts,
         instances: vec![game_inst],
         assumptions: vec![],

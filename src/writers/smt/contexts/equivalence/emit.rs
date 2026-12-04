@@ -8,7 +8,7 @@ use crate::{
     },
     types::Type,
     writers::smt::{
-        contexts::{game_defs, EquivalenceContext, GameInstanceContext, GenericOracleContext},
+        contexts::{game_defs, EquivalenceContext, GameInstanceContext},
         declare::declare_const,
         exprs::{SmtAnd, SmtAssert, SmtEq2, SmtExpr, SmtImplies, SmtNot},
         names, patterns,
@@ -234,6 +234,9 @@ impl<'a> EquivalenceContext<'a> {
         let pkg_params_left = &octx_left.pkg_inst_ctx().pkg_inst().params;
         let pkg_params_right = &octx_right.pkg_inst_ctx().pkg_inst().params;
 
+        let pkg_types_left = &octx_left.pkg_inst_ctx().pkg_inst().types;
+        let pkg_types_right = &octx_right.pkg_inst_ctx().pkg_inst().types;
+
         let args: Vec<_> = self
             .oracle_sig_by_exported_name(oracle_name)
             .unwrap()
@@ -255,6 +258,7 @@ impl<'a> EquivalenceContext<'a> {
             game_params: game_params_left,
             pkg_name: pkg_name_left,
             pkg_params: pkg_params_left,
+            pkg_types: pkg_types_left,
             oracle_name,
             oracle_import_name: oracle_name,
         };
@@ -265,6 +269,7 @@ impl<'a> EquivalenceContext<'a> {
             game_params: game_params_right,
             pkg_name: pkg_name_right,
             pkg_params: pkg_params_right,
+            pkg_types: pkg_types_right,
             oracle_name,
             oracle_import_name: oracle_name,
         };
@@ -366,6 +371,7 @@ impl<'a> EquivalenceContext<'a> {
                 .iter()
                 .filter_map(|stmt| match stmt.kind {
                     SmtStatementKind::GameInvariant { .. }
+                    | SmtStatementKind::SubGameInvariant { .. }
                     | SmtStatementKind::PackageInvariant { .. } => {
                         Some(build_left_invariant_old_call(&stmt.kind.name()))
                     }
@@ -377,6 +383,7 @@ impl<'a> EquivalenceContext<'a> {
                 .iter()
                 .filter_map(|stmt| match stmt.kind {
                     SmtStatementKind::GameInvariant { .. }
+                    | SmtStatementKind::SubGameInvariant { .. }
                     | SmtStatementKind::PackageInvariant { .. } => {
                         Some(build_right_invariant_old_call(&stmt.kind.name()))
                     }
@@ -481,7 +488,12 @@ impl<'a> EquivalenceContext<'a> {
                         SmtStatementKind::PackageInvariant { .. } => {
                             ClaimKind::PackageInvariant { side }
                         }
-                        SmtStatementKind::GameInvariant { .. } => ClaimKind::GameInvariant { side },
+                        // until the debugger walks the entry points of a subgame (story 40),
+                        // a subgame invariant is checked on every oracle of the composition
+                        SmtStatementKind::GameInvariant { .. }
+                        | SmtStatementKind::SubGameInvariant { .. } => {
+                            ClaimKind::GameInvariant { side }
+                        }
                         _ => return None,
                     };
                     Some(ResolvedClaim {
@@ -693,12 +705,9 @@ impl<'a> EquivalenceContext<'a> {
         game_defs::emit_game_definitions(self.theorem, &self.game_instances(), walked)
     }
 
-    /// The two game instances of this equivalence, paired with their sampling information.
-    fn game_instances(&'a self) -> Vec<game_defs::GameInstanceWithSampleInfo<'a>> {
-        vec![
-            (self.left_game_inst_ctx(), self.sample_info_left()),
-            (self.right_game_inst_ctx(), self.sample_info_right()),
-        ]
+    /// The two game instances of this equivalence.
+    fn game_instances(&'a self) -> Vec<GameInstanceContext<'a>> {
+        vec![self.left_game_inst_ctx(), self.right_game_inst_ctx()]
     }
 
     pub(crate) fn emit_base_declarations(&self) -> Vec<SmtExpr> {
@@ -1021,8 +1030,8 @@ impl<'a> EquivalenceContext<'a> {
             .find_game_instance(self.equivalence.right_name())
             .unwrap();
 
-        let gctx_left = GameInstanceContext::new(left);
-        let gctx_right = GameInstanceContext::new(right);
+        let gctx_left = self.left_game_inst_ctx();
+        let gctx_right = self.right_game_inst_ctx();
 
         let left_game_name = &gctx_left.game().name;
         let right_game_name = &gctx_right.game().name;
@@ -1045,9 +1054,11 @@ impl<'a> EquivalenceContext<'a> {
 
         let game_consts_left = patterns::oracle_args::GameConstsPattern {
             game_name: left_game_name,
+            game_params: gctx_left.game_params(),
         };
         let game_consts_right = patterns::oracle_args::GameConstsPattern {
             game_name: right_game_name,
+            game_params: gctx_right.game_params(),
         };
 
         let theorem_consts = patterns::oracle_args::TheoremConstsPattern {
@@ -1065,12 +1076,14 @@ impl<'a> EquivalenceContext<'a> {
             theorem_name: &self.theorem().name,
             game_name: left_game_name,
             game_inst_name: left_game_inst_name,
+            game_params: gctx_left.game_params(),
         };
 
         let theorem_game_const_mapping_right = GameConstMappingFunction {
             theorem_name: &self.theorem().name,
             game_name: right_game_name,
             game_inst_name: right_game_inst_name,
+            game_params: gctx_right.game_params(),
         };
 
         let theorem_game_const_mapping_call_left =
@@ -1148,13 +1161,19 @@ impl<'a> EquivalenceContext<'a> {
 
         ////// return values
 
-        out.extend(game_defs::build_returns(left, skip_return_constraint_for));
-        out.extend(game_defs::build_returns(right, skip_return_constraint_for));
+        out.extend(game_defs::build_returns(
+            self.left_game_inst_ctx(),
+            skip_return_constraint_for,
+        ));
+        out.extend(game_defs::build_returns(
+            self.right_game_inst_ctx(),
+            skip_return_constraint_for,
+        ));
 
         /////// randomess counters
 
         for (decl_ctr, assert_ctr, assert_zero_ctr) in
-            game_defs::build_rands(self.sample_info_left(), left)
+            game_defs::build_rands(self.left_game_inst_ctx())
         {
             out.push(decl_ctr);
             out.push(assert_ctr);
@@ -1166,7 +1185,7 @@ impl<'a> EquivalenceContext<'a> {
         }
 
         for (decl_ctr, assert_ctr, assert_zero_ctr) in
-            game_defs::build_rands(self.sample_info_right(), right)
+            game_defs::build_rands(self.right_game_inst_ctx())
         {
             out.push(decl_ctr);
             out.push(assert_ctr);

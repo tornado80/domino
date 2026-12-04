@@ -43,9 +43,7 @@ use crate::gamehops::GameHop;
 use crate::identifier::Identifier;
 use crate::project::{DirectoryFiles, DirectoryProject, Project as _};
 use crate::theorem::Theorem;
-use crate::transforms::theorem_transforms::{
-    EasyCryptTransform, EquivalenceTransform, GameInstAux,
-};
+use crate::transforms::theorem_transforms::{EasyCryptTransform, EquivalenceTransform, GameAux};
 use crate::transforms::TheoremTransform as _;
 use crate::writers::smt::contexts::EquivalenceContext;
 use crate::writers::smt::declare::declare_const;
@@ -296,8 +294,8 @@ fn check(dir: &Path, theorem_name: &str, hop: usize, left: bool, oracle: &str) -
     let (theorem_ec, auxs_ec) = EasyCryptTransform.transform_theorem(theorem).unwrap();
     let theorem_ref: &'static Theorem<'static> = Box::leak(Box::new(theorem_ref));
     let theorem_ec: &'static Theorem<'static> = Box::leak(Box::new(theorem_ec));
-    let auxs_ref: &'static Vec<(String, GameInstAux)> = Box::leak(Box::new(auxs_ref));
-    let auxs_ec: &'static Vec<(String, GameInstAux)> = Box::leak(Box::new(auxs_ec));
+    let auxs_ref: &'static Vec<(String, GameAux)> = Box::leak(Box::new(auxs_ref));
+    let auxs_ec: &'static Vec<(String, GameAux)> = Box::leak(Box::new(auxs_ec));
 
     let eq = match &theorem_ref.game_hops[hop] {
         GameHop::Equivalence(eq) => eq,
@@ -310,7 +308,7 @@ fn check(dir: &Path, theorem_name: &str, hop: usize, left: bool, oracle: &str) -
     };
     let eqctx = EquivalenceContext::new(eq, theorem_ref, auxs_ref);
 
-    let sample_info = |auxs: &'static Vec<(String, GameInstAux)>| {
+    let sample_info = |auxs: &'static Vec<(String, GameAux)>| {
         &auxs
             .iter()
             .find(|(n, _)| n == gi_name)

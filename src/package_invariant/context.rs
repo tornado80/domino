@@ -7,8 +7,6 @@
 //! declarations of one game (the closed package alone, from [`super::open_game`]), the call-result
 //! records of its oracles (ADR 0017), and the two kinds of claims a package invariant consists of.
 
-use std::collections::HashSet;
-
 use crate::{
     gamehops::equivalence::smtrewrite::{self, SmtStatementKind, SmtStmt},
     package::{Package, PackageInstance},
@@ -18,13 +16,10 @@ use crate::{
         BuiltInFact, ClaimKind, GameInstance, InvariantSide, ResolvedClaim, ResolvedDependency,
         Theorem,
     },
-    transforms::{
-        samplify::SampleInfo,
-        theorem_transforms::{self, GameInstAux},
-    },
+    transforms::theorem_transforms::{self, GameAux},
     types::{Type, TypeKind},
     writers::smt::{
-        contexts::{game_defs, GameInstanceContext, GenericOracleContext},
+        contexts::{game_defs, GameInstanceContext},
         declare::{declare_const, declare_single_constructor_datatype},
         exprs::{SmtAnd, SmtAssert, SmtExpr, SmtImplies, SmtNot},
         names,
@@ -54,8 +49,7 @@ pub(crate) struct PackageInvariantContext<'a> {
     theorem: Theorem<'a>,
     game_inst_name: String,
     pkg_inst_name: String,
-    types: HashSet<Type>,
-    sample_info: SampleInfo,
+    aux: GameAux,
     /// the rewritten contents of the package's invariant files
     invariants: Vec<SmtStmt>,
 }
@@ -78,12 +72,7 @@ impl<'a> PackageInvariantContext<'a> {
         let game_inst_name = theorem.instances[0].name().to_string();
         let pkg_inst_name = pkg.name.clone();
 
-        let (
-            game_inst,
-            GameInstAux {
-                types, sample_info, ..
-            },
-        ) = theorem_transforms::transform_game_inst(&theorem.instances[0])
+        let (game_inst, aux) = theorem_transforms::transform_game_inst(&theorem.instances[0])
             .expect("transforming the closed package game failed unexpectedly");
 
         let theorem = theorem.with_new_instances(vec![game_inst]);
@@ -93,8 +82,7 @@ impl<'a> PackageInvariantContext<'a> {
             theorem,
             game_inst_name,
             pkg_inst_name,
-            types,
-            sample_info,
+            aux,
             invariants: Vec::new(),
         };
 
@@ -138,7 +126,7 @@ impl<'a> PackageInvariantContext<'a> {
     }
 
     fn game_inst_ctx(&self) -> GameInstanceContext<'_> {
-        GameInstanceContext::new(self.game_inst())
+        GameInstanceContext::new(self.game_inst(), &self.aux.sample_info)
     }
 
     fn pkg_inst(&self) -> &PackageInstance {
@@ -191,6 +179,7 @@ impl<'a> PackageInvariantContext<'a> {
 impl PackageInvariantContext<'_> {
     pub(crate) fn emit_base_declarations(&self) -> Vec<SmtExpr> {
         let mut types: Vec<Type> = self
+            .aux
             .types
             .union(&game_defs::theorem_const_bits_types(&self.theorem))
             .cloned()
@@ -216,16 +205,19 @@ impl PackageInvariantContext<'_> {
                     },
                     _,
                 )) => match expr.get_type().into_kind() {
-                    TypeKind::UserDefined(record) => Some(declare_single_constructor_datatype(
-                        &record,
-                        &names::call_record_constructor(&record),
-                        fields.iter().enumerate().map(|(i, field)| {
-                            (
-                                names::call_record_field(&record, i + 1),
-                                field.get_type().into(),
-                            )
-                        }),
-                    )),
+                    TypeKind::UserDefined(record) => {
+                        let record = record.to_string();
+                        Some(declare_single_constructor_datatype(
+                            &record,
+                            &names::call_record_constructor(&record),
+                            fields.iter().enumerate().map(|(i, field)| {
+                                (
+                                    names::call_record_field(&record, i + 1),
+                                    field.get_type().into(),
+                                )
+                            }),
+                        ))
+                    }
                     _ => None,
                 },
                 _ => None,
@@ -240,11 +232,7 @@ impl PackageInvariantContext<'_> {
     /// The game definitions; with `Some(oracle)` (the package tree walks `oracle`) without the
     /// oracle bodies (symbolic-execution story 34).
     pub(crate) fn emit_game_definitions(&self, walked: Option<&str>) -> Vec<SmtExpr> {
-        game_defs::emit_game_definitions(
-            &self.theorem,
-            &[(self.game_inst_ctx(), &self.sample_info)],
-            walked,
-        )
+        game_defs::emit_game_definitions(&self.theorem, &[self.game_inst_ctx()], walked)
     }
 
     /// The definition of the package invariant itself.
@@ -277,7 +265,10 @@ impl PackageInvariantContext<'_> {
         let theorem_consts = patterns::oracle_args::TheoremConstsPattern {
             theorem_name: &self.theorem.name,
         };
-        let game_consts = patterns::oracle_args::GameConstsPattern { game_name };
+        let game_consts = patterns::oracle_args::GameConstsPattern {
+            game_name,
+            game_params: gctx.game_params(),
+        };
 
         // the interface requires us to pass in a game instance name, but for the theorem constants
         // that gets ignored.
@@ -288,6 +279,7 @@ impl PackageInvariantContext<'_> {
             theorem_name: &self.theorem.name,
             game_name,
             game_inst_name,
+            game_params: gctx.game_params(),
         };
         let const_mapping_call = const_mapping
             .call(&[theorem_consts
@@ -316,12 +308,10 @@ impl PackageInvariantContext<'_> {
             }
         }
 
-        out.extend(game_defs::build_returns(game_inst, walked));
+        out.extend(game_defs::build_returns(self.game_inst_ctx(), walked));
 
         // the counters are left arbitrary: the claim holds for every old randomness counter
-        for (decl_ctr, constrain_ctr, _zero_ctr) in
-            game_defs::build_rands(&self.sample_info, game_inst)
-        {
+        for (decl_ctr, constrain_ctr, _zero_ctr) in game_defs::build_rands(self.game_inst_ctx()) {
             out.push(decl_ctr);
             out.push(constrain_ctr);
         }
@@ -509,7 +499,6 @@ mod tests {
             cvc5lib::Cvc5LibBackend, SmtSolver, SmtSolverBackend, SmtSolverResponse,
         };
         use crate::writers::smt::{
-            contexts::GenericOracleContext,
             exprs::SmtExpr,
             patterns::{theorem_constants::ConstantPattern, ReturnIsAbortConst},
         };

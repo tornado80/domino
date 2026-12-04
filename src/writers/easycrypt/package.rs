@@ -1237,6 +1237,7 @@ mod tests {
             name: "TestComp".to_string(),
             consts: vec![],
             invariants: vec![],
+            type_params: vec![],
             file_name: String::new(),
             file_contents: String::new(),
         };
@@ -1836,6 +1837,7 @@ mod tests {
             name: "C".to_string(),
             consts: vec![],
             invariants: vec![],
+            type_params: vec![],
             file_name: String::new(),
             file_contents: String::new(),
         };
@@ -1864,6 +1866,7 @@ mod tests {
             name: "C".to_string(),
             consts: vec![],
             invariants: vec![],
+            type_params: vec![],
             file_name: String::new(),
             file_contents: String::new(),
         };
@@ -1888,6 +1891,7 @@ mod tests {
             name: "C".to_string(),
             consts: vec![],
             invariants: vec![],
+            type_params: vec![],
             file_name: String::new(),
             file_contents: String::new(),
         };

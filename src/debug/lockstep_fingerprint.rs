@@ -247,7 +247,7 @@ mod tests {
         assert_eq!(a, fingerprint(Path::new(PROJECT)));
         // the same in every process and build profile: no hash seed, no pointer, no `HashMap`
         // order (a change to the project or to what is hashed changes it, and that is all)
-        assert_eq!(a.hex, "32c75f1e48035e56cdde5a964b5ffc48");
+        assert_eq!(a.hex, "d108b3f1fb18ee9586aa26cfc499b9c0");
         assert_eq!(
             a.parts.keys().collect::<Vec<_>>(),
             ["claims", "code", "constants", "invariants", "randomness"]

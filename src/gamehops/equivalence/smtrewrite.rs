@@ -5,6 +5,9 @@ use super::EquivalenceContext;
 use crate::expressions::ExpressionKind;
 use crate::package::Export;
 use crate::packageinstance::PackageInstance;
+use crate::packageinstance::{
+    full_inst_type_mapping, game_inst_type_mapping_vec, pkg_inst_type_mapping_vec,
+};
 use crate::theorem::GameInstance;
 use crate::transforms::samplify::SampleInfo;
 use crate::types::TypeKind;
@@ -60,6 +63,12 @@ pub enum SmtStatementKind {
         name: String,
         game: String,
     },
+    /// A `define-game-invariant` that reads the state of the listed package instances only.
+    SubGameInvariant {
+        name: String,
+        game: String,
+        packages: Vec<String>,
+    },
     Function {
         name: String,
     },
@@ -77,6 +86,14 @@ impl SmtStatementKind {
             }
             SmtStatementKind::GameInvariant { name, game } => {
                 crate::writers::smt::contexts::game_invariant_claim_name(name, game)
+            }
+            SmtStatementKind::SubGameInvariant {
+                name,
+                game,
+                packages,
+            } => {
+                let packages = packages.iter().join("-");
+                format!("subgame-invariant!{name}!{game}!{packages}!")
             }
             SmtStatementKind::PackageInvariant {
                 name,
@@ -134,6 +151,9 @@ struct SmtRewrite<'a> {
     package: Option<&'a PackageInstance>,
     game: Option<&'a GameInstance>,
     content: Vec<SmtStmt>,
+    /// Maps the sort of a type parameter to the sort it is instantiated with, for the sorts
+    /// that the quantifiers of the invariant file name.
+    type_mapping: Vec<(SmtExpr, SmtExpr)>,
 }
 
 impl<'a> SmtRewrite<'a> {
@@ -143,6 +163,7 @@ impl<'a> SmtRewrite<'a> {
             package: None,
             game: None,
             content: Vec::new(),
+            type_mapping: Vec::new(),
         }
     }
 
@@ -152,6 +173,7 @@ impl<'a> SmtRewrite<'a> {
             package: None,
             game: Some(game),
             content: Vec::new(),
+            type_mapping: game_type_mapping(game),
         }
     }
 
@@ -165,6 +187,7 @@ impl<'a> SmtRewrite<'a> {
             package: Some(package),
             game: Some(game),
             content: Vec::new(),
+            type_mapping: package_type_mapping(game, package),
         }
     }
 
@@ -174,6 +197,7 @@ impl<'a> SmtRewrite<'a> {
             package: Some(package),
             game: Some(game),
             content: Vec::new(),
+            type_mapping: package_type_mapping(game, package),
         }
     }
 
@@ -185,6 +209,66 @@ impl<'a> SmtRewrite<'a> {
                 defn: defn.to_string(),
             })
     }
+}
+
+/// The sort of each type parameter of `game`, mapped to the sort it is instantiated with.
+fn game_type_mapping(game: &GameInstance) -> Vec<(SmtExpr, SmtExpr)> {
+    game_inst_type_mapping_vec(&game.types)
+        .into_iter()
+        .map(|(ty1, ty2)| (ty1.into(), ty2.into()))
+        .collect()
+}
+
+/// As [`game_type_mapping`], for the type parameters of `package` inside `game`.
+fn package_type_mapping(game: &GameInstance, package: &PackageInstance) -> Vec<(SmtExpr, SmtExpr)> {
+    let game_mapping = game_inst_type_mapping_vec(&game.types);
+    let package_mapping = pkg_inst_type_mapping_vec(&package.types);
+    full_inst_type_mapping(&package_mapping, &game_mapping)
+        .map(|(ty1, ty2)| (ty1.into(), ty2.into()))
+        .collect()
+}
+
+/// Replaces each sort of `type_mapping` in `expr` by the sort it maps to.
+fn rewrite_type(type_mapping: &[(SmtExpr, SmtExpr)], expr: SmtExpr) -> SmtExpr {
+    match expr {
+        SmtExpr::Atom(_) => type_mapping
+            .iter()
+            .find(|(orig, _)| orig == &expr)
+            .map(|(_, repl)| repl.clone())
+            .unwrap_or(expr),
+        SmtExpr::List(list) => SmtExpr::List(
+            list.into_iter()
+                .map(|expr| rewrite_type(type_mapping, expr))
+                .collect(),
+        ),
+        SmtExpr::Comment(_) => expr,
+    }
+}
+
+/// Rewrites the sorts of the bound variables of a `forall` or `exists` list; returns any other
+/// list as it is.
+fn rewrite_quantifier_sorts(type_mapping: &[(SmtExpr, SmtExpr)], content: Vec<SmtExpr>) -> SmtExpr {
+    let quantified = match content.as_slice() {
+        [binder, SmtExpr::List(quantified), _, ..]
+            if *binder == "forall".into() || *binder == "exists".into() =>
+        {
+            quantified
+        }
+        _ => return SmtExpr::List(content),
+    };
+    let quantified = quantified
+        .iter()
+        .map(|binding| match binding {
+            SmtExpr::List(pair) if pair.len() == 2 => SmtExpr::List(vec![
+                pair[0].clone(),
+                rewrite_type(type_mapping, pair[1].clone()),
+            ]),
+            other => other.clone(),
+        })
+        .collect();
+    let mut new_content = vec![content[0].clone(), SmtExpr::List(quantified)];
+    new_content.extend(content[2..].iter().cloned());
+    SmtExpr::List(new_content)
 }
 
 fn rewrite_functions(rules: &[(SmtExpr, SmtExpr)], expr: SmtExpr) -> SmtExpr {
@@ -271,6 +355,7 @@ fn gen_returnbinding(
         game_params: &game.consts,
         pkg_name: &pkginst.pkg.name,
         pkg_params: &pkginst.params,
+        pkg_types: &pkginst.types,
         oracle_name: &export.sig().name,
     };
     let spec = pattern.datastructure_spec(&export.sig().ty);
@@ -291,7 +376,13 @@ fn gen_returnbinding(
         .collect()
 }
 
-fn gen_pkgbinding(game: &GameInstance, game_state: &str) -> Vec<(String, SmtExpr)> {
+/// The `let` bindings of the package states and the consts of `game`. With `limit`, only the
+/// states of the listed package instances are bound.
+fn gen_pkgbinding(
+    game: &GameInstance,
+    game_state: &str,
+    limit: Option<&[String]>,
+) -> Vec<(String, SmtExpr)> {
     let state_pattern = patterns::GameStatePattern {
         game_name: game.game_name(),
         params: &game.consts,
@@ -306,6 +397,7 @@ fn gen_pkgbinding(game: &GameInstance, game_state: &str) -> Vec<(String, SmtExpr
 
     let const_pattern = patterns::GameConstsPattern {
         game_name: game.game_name(),
+        params: &game.consts,
     };
     let const_spec = const_pattern.datastructure_spec(&game.game);
 
@@ -316,10 +408,14 @@ fn gen_pkgbinding(game: &GameInstance, game_state: &str) -> Vec<(String, SmtExpr
         .iter()
         .filter_map(|sel| match sel {
             patterns::GameStateSelector::Randomness { .. } => None,
-            patterns::GameStateSelector::PackageInstance { pkg_inst_name, .. } => Some((
-                format!("{game_state}.{pkg_inst_name}"),
-                (state_pattern.selector_name(sel), game_state).into(),
-            )),
+            patterns::GameStateSelector::PackageInstance { pkg_inst_name, .. } => limit
+                .is_none_or(|limit| limit.iter().any(|pkg| pkg == pkg_inst_name))
+                .then(|| {
+                    (
+                        format!("{game_state}.{pkg_inst_name}"),
+                        (state_pattern.selector_name(sel), game_state).into(),
+                    )
+                }),
         })
         .chain(const_selectors.iter().map(|sel| {
             let varname = sel.name;
@@ -339,6 +435,7 @@ fn gen_varbinding(
     let state_pattern = patterns::PackageStatePattern {
         pkg_name: package.pkg_name(),
         params: &package.params,
+        types: &package.types,
     };
 
     let state_spec = state_pattern.datastructure_spec(&package.pkg);
@@ -346,6 +443,7 @@ fn gen_varbinding(
 
     let const_pattern = patterns::PackageConstsPattern {
         pkg_name: package.pkg_name(),
+        params: &package.params,
     };
     let const_spec = const_pattern.datastructure_spec(&package.pkg);
 
@@ -353,8 +451,10 @@ fn gen_varbinding(
 
     let pkg_consts = patterns::const_mapping::PackageConstMappingFunction {
         game_name: game.game_name(),
+        game_params: &game.consts,
         pkg_name: package.pkg_name(),
         pkg_inst_name: package.name(),
+        params: &package.params,
     }
     .call(&[format!("<<game-consts-{}>>", game.name()).into()])
     .unwrap();
@@ -427,6 +527,60 @@ impl SmtRewrite<'_> {
     }
 }
 
+/// The `define-fun` of a game invariant of `game` named `fun_name`. With `packages`, the body
+/// sees the state of those package instances only (a subgame invariant).
+fn game_invariant_definition(
+    game: &GameInstance,
+    fun_name: &str,
+    body: SmtExpr,
+    packages: Option<&[String]>,
+) -> SmtExpr {
+    let func_aliases: Vec<_> = generate_func_aliases_game(game, "game".to_string()).collect();
+
+    // the game state sort and the package state selectors do not depend on the samples
+    let no_samples = SampleInfo::default();
+    let gamestate_context = GameInstanceContext::new(game, &no_samples);
+    let gamestate_sort = gamestate_context
+        .datastructure_game_state_pattern()
+        .sort_name();
+
+    let in_subgame = |pkg_inst_name: &str| {
+        packages.is_none_or(|packages| packages.iter().any(|p| p == pkg_inst_name))
+    };
+    let pkgbindings = gen_pkgbinding(game, "game", packages);
+    let varbindings: Vec<_> = game
+        .game
+        .pkgs
+        .iter()
+        .filter(|pkg| in_subgame(pkg.name()))
+        .flat_map(|pkg| gen_varbinding(pkg, game, &format!("game.{}", pkg.name)))
+        .collect();
+
+    let bindvars = SmtLet {
+        bindings: varbindings,
+        body: rewrite_functions(&func_aliases, body),
+    };
+
+    let bindpackages: SmtExpr = SmtLet {
+        bindings: pkgbindings,
+        body: bindvars,
+    }
+    .into();
+
+    (
+        "define-fun",
+        fun_name,
+        vec![(
+            SmtExpr::Atom("game".to_string()),
+            SmtExpr::Atom(gamestate_sort),
+        )
+            .into()],
+        "Bool",
+        bindpackages,
+    )
+        .into()
+}
+
 impl SmtParser<Error> for SmtRewrite<'_> {
     type Expr = SmtExpr;
     type Stmt = SmtStmt;
@@ -436,7 +590,7 @@ impl SmtParser<Error> for SmtRewrite<'_> {
     }
 
     fn handle_list(&mut self, content: Vec<SmtExpr>) -> Result<SmtExpr> {
-        Ok(SmtExpr::List(content))
+        Ok(rewrite_quantifier_sorts(&self.type_mapping, content))
     }
 
     fn handle_sexp(&mut self, parsed: SmtStmt) -> Result<()> {
@@ -471,50 +625,35 @@ impl SmtParser<Error> for SmtRewrite<'_> {
                 defn: format!("(define-game-invariant {body})"),
             });
         };
-
-        let func_aliases: Vec<_> = generate_func_aliases_game(game, "game".to_string()).collect();
-
-        let gamestate_context = GameInstanceContext::new(game);
-        let gamestate_pattern = gamestate_context.datastructure_game_state_pattern();
-        let gamestate_sort = gamestate_pattern.sort_name();
-
-        let pkgbindings = gen_pkgbinding(self.game.unwrap(), "game");
-        let varbindings: Vec<_> = game
-            .game
-            .pkgs
-            .iter()
-            .flat_map(|pkg| gen_varbinding(pkg, self.game.unwrap(), &format!("game.{}", pkg.name)))
-            .collect();
-
-        let bindvars = SmtLet {
-            bindings: varbindings,
-            body: rewrite_functions(&func_aliases, body),
-        };
-
-        let bindpackages: SmtExpr = SmtLet {
-            bindings: pkgbindings,
-            body: bindvars,
-        }
-        .into();
-
         let kind = SmtStatementKind::GameInvariant {
             name: invname.to_string(),
-            game: self.game.unwrap().name().to_string(),
+            game: game.name().to_string(),
         };
+        let expr = game_invariant_definition(game, &kind.name(), body, None);
+        Ok(SmtStmt { kind, expr })
+    }
 
-        let expr = (
-            "define-fun",
-            &kind.name(),
-            vec![(
-                SmtExpr::Atom("game".to_string()),
-                SmtExpr::Atom(gamestate_sort),
-            )
-                .into()],
-            "Bool",
-            bindpackages,
-        )
-            .into();
-
+    fn handle_define_subgame_invariant(
+        &mut self,
+        invname: &str,
+        packages: Vec<SmtExpr>,
+        body: SmtExpr,
+    ) -> Result<SmtStmt> {
+        let packages: Vec<_> = packages.iter().map(ToString::to_string).collect();
+        let Some(game) = self.game else {
+            return Err(Error::RewriteNeedsGameContext {
+                defn: format!(
+                    "(define-game-invariant {invname} packages ({}) {body})",
+                    packages.join(" ")
+                ),
+            });
+        };
+        let kind = SmtStatementKind::SubGameInvariant {
+            name: invname.to_string(),
+            game: game.name().to_string(),
+            packages: packages.clone(),
+        };
+        let expr = game_invariant_definition(game, &kind.name(), body, Some(&packages));
         Ok(SmtStmt { kind, expr })
     }
 
@@ -528,7 +667,9 @@ impl SmtParser<Error> for SmtRewrite<'_> {
         let func_aliases: Vec<_> =
             generate_func_aliases_package(package, "pkg".to_string()).collect();
 
-        let gamestate_context = GameInstanceContext::new(game);
+        // the game state sort and the package state selectors do not depend on the samples
+        let no_samples = SampleInfo::default();
+        let gamestate_context = GameInstanceContext::new(game, &no_samples);
         let gamestate_pattern = gamestate_context.datastructure_game_state_pattern();
         let gamestate_sort = gamestate_pattern.sort_name();
 
@@ -626,8 +767,8 @@ impl SmtParser<Error> for SmtRewrite<'_> {
                 .collect();
 
         let mut pkgbindings = Vec::new();
-        pkgbindings.extend(gen_pkgbinding(left_game_inst, left_arg_name));
-        pkgbindings.extend(gen_pkgbinding(right_game_inst, right_arg_name));
+        pkgbindings.extend(gen_pkgbinding(left_game_inst, left_arg_name, None));
+        pkgbindings.extend(gen_pkgbinding(right_game_inst, right_arg_name, None));
 
         let mut varbindings = Vec::new();
         varbindings.extend(left_game_inst.game.pkgs.iter().flat_map(|pkg| {
@@ -716,6 +857,7 @@ impl SmtParser<Error> for SmtRewrite<'_> {
             game_params: &left_game_inst.consts,
             pkg_name: &left_game_inst.game.pkgs[left_oracle_export.to()].pkg.name,
             pkg_params: &left_game_inst.game.pkgs[left_oracle_export.to()].params,
+            pkg_types: &left_game_inst.game.pkgs[left_oracle_export.to()].types,
             oracle_name: &left_oracle_export.sig().name,
         };
 
@@ -735,6 +877,7 @@ impl SmtParser<Error> for SmtRewrite<'_> {
             game_params: &right_game_inst.consts,
             pkg_name: &right_game_inst.game.pkgs[right_oracle_export.to()].pkg.name,
             pkg_params: &right_game_inst.game.pkgs[right_oracle_export.to()].params,
+            pkg_types: &right_game_inst.game.pkgs[right_oracle_export.to()].types,
             oracle_name: &right_oracle_export.sig().name,
         };
 
@@ -794,15 +937,17 @@ impl SmtParser<Error> for SmtRewrite<'_> {
         ));
 
         let mut pkgbindings = Vec::new();
-        pkgbindings.extend(gen_pkgbinding(left_game_inst, left_old_name));
+        pkgbindings.extend(gen_pkgbinding(left_game_inst, left_old_name, None));
         pkgbindings.extend(gen_pkgbinding(
             left_game_inst,
             &format!("{left_return_name}.state"),
+            None,
         ));
-        pkgbindings.extend(gen_pkgbinding(right_game_inst, right_old_name));
+        pkgbindings.extend(gen_pkgbinding(right_game_inst, right_old_name, None));
         pkgbindings.extend(gen_pkgbinding(
             right_game_inst,
             &format!("{right_return_name}.state"),
+            None,
         ));
 
         let mut varbindings = Vec::new();
@@ -911,4 +1056,55 @@ pub fn rewrite_standalone_package(
     let mut rewriter: SmtRewrite = SmtRewrite::new_standalone_package(game, package);
     rewriter.parse_stmts(content)?;
     Ok(rewriter.content)
+}
+
+#[cfg(test)]
+mod subgame_invariant_tests {
+    use super::*;
+    use crate::{
+        gamehops::GameHop,
+        project::Project as _,
+        transforms::{theorem_transforms::EquivalenceTransform, TheoremTransform as _},
+    };
+
+    const PROJECT: &str = "test-projects/test-pkg-state-int-params";
+
+    fn rewrite_left_game(content: &str) -> Result<Vec<SmtStmt>> {
+        let files = crate::project::DirectoryFiles::load(std::path::Path::new(PROJECT)).unwrap();
+        let project =
+            crate::project::DirectoryProject::load(std::path::PathBuf::from(PROJECT), &files)
+                .unwrap();
+        let theorem = project.get_theorem("Proof").unwrap();
+        let (theorem, auxs) = EquivalenceTransform.transform_theorem(theorem).unwrap();
+        let GameHop::Equivalence(eq) = &theorem.game_hops[0] else {
+            panic!("game hop 0 is an equivalence")
+        };
+        let eqctx = EquivalenceContext::new(eq, &theorem, &auxs);
+        let game = theorem.find_game_instance(eq.left_name()).unwrap();
+        rewrite_game(&eqctx, game, content)
+    }
+
+    #[test]
+    fn a_subgame_invariant_keeps_its_package_list() {
+        let stmts =
+            rewrite_left_game("(define-game-invariant small packages (P) ((_ is mk-none) P.s))")
+                .unwrap();
+
+        let [stmt] = stmts.as_slice() else {
+            panic!("one statement: {stmts:?}")
+        };
+        let SmtStatementKind::SubGameInvariant {
+            name,
+            game,
+            packages,
+        } = &stmt.kind
+        else {
+            panic!("a subgame invariant: {:?}", stmt.kind)
+        };
+        assert_eq!(
+            (name.as_str(), game.as_str(), packages.as_slice()),
+            ("small", "G_n", ["P".to_string()].as_slice())
+        );
+        assert_eq!(stmt.kind.name(), "subgame-invariant!small!G_n!P!");
+    }
 }

@@ -9,7 +9,7 @@ use crate::debug::ir::{count_terminals, inline_oracle, ExitGuard, FrameSpan, Lin
 use crate::debug::render::render_side_by_side_easycrypt;
 use crate::project::{DirectoryFiles, DirectoryProject, Project};
 use crate::theorem::Theorem;
-use crate::transforms::theorem_transforms::{DebugTransform, EasyCryptTransform, GameInstAux};
+use crate::transforms::theorem_transforms::{DebugTransform, EasyCryptTransform, GameAux};
 use crate::transforms::TheoremTransform;
 use crate::types::Type;
 use crate::writers::easycrypt::game::compute_game_files;
@@ -32,7 +32,7 @@ fn raw_theorem(dir: &str, name: &str) -> &'static Theorem<'static> {
     project.get_theorem(name).unwrap()
 }
 
-fn ec_theorem(dir: &str, name: &str) -> (Theorem<'static>, Vec<(String, GameInstAux)>) {
+fn ec_theorem(dir: &str, name: &str) -> (Theorem<'static>, Vec<(String, GameAux)>) {
     EasyCryptTransform
         .transform_theorem(raw_theorem(dir, name))
         .unwrap()
@@ -511,7 +511,7 @@ fn kem_dem_pkenc_path_counts() {
 /// Writes `Types.ec`, `Interfaces.ec`, every `Pkg_*.ec` and `Comp_*.ec` of
 /// `theorem` (already through `EasyCryptTransform`) into `dir` — everything
 /// but the invariant and proof files, which hello-world cannot export.
-fn write_modules(theorem: &Theorem<'_>, auxs: &[(String, GameInstAux)], dir: &Path) {
+fn write_modules(theorem: &Theorem<'_>, auxs: &[(String, GameAux)], dir: &Path) {
     let types: HashSet<Type> = auxs
         .iter()
         .flat_map(|(_, aux)| aux.types.iter().cloned())
@@ -838,6 +838,10 @@ fn a_sampling_into_a_local_written_before_matches_the_module_in_the_listing() {
             format!("{var} <$ dbits_n;")
         };
         assert!(text.contains(&expected), "oracle `{oracle}`, got:\n{text}");
-        assert_eq!(text.contains("ec_s1"), temp, "oracle `{oracle}`, got:\n{text}");
+        assert_eq!(
+            text.contains("ec_s1"),
+            temp,
+            "oracle `{oracle}`, got:\n{text}"
+        );
     }
 }

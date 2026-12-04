@@ -10,73 +10,40 @@
 use std::collections::{BTreeSet, HashSet};
 
 use crate::{
-    hacks,
     identifier::{
         theorem_ident::{TheoremConstIdentifier, TheoremIdentifier},
         Identifier,
     },
-    theorem::{GameInstance, Theorem},
-    transforms::samplify::SampleInfo,
+    theorem::Theorem,
     types::{CountSpec, Type, TypeKind},
     writers::smt::{
-        contexts::{GameInstanceContext, GenericOracleContext},
+        contexts::GameInstanceContext,
         declare::declare_const,
         exprs::{SmtAssert, SmtEq2, SmtExpr},
         patterns::{
-            self,
-            const_mapping::{define_game_const_mapping_fun, define_pkg_const_mapping_fun},
-            datastructures::DatastructurePattern,
-            declare_datatype,
-            functions::FunctionPattern,
-            oracle_args::GameStateOracleArgPattern,
-            oracle_args::OracleArgPattern,
-            oracle_args::UnitOracleArgPattern,
-            theorem_constants::ConstantPattern,
+            self, const_mapping::define_game_const_mapping_fun,
+            datastructures::DatastructurePattern, declare_datatype, functions::FunctionPattern,
+            oracle_args::GameStateOracleArgPattern, oracle_args::OracleArgPattern,
+            oracle_args::UnitOracleArgPattern, theorem_constants::ConstantPattern,
             GameStateDeclareInfo, ReturnIsAbortConst,
         },
         sorts::Sort,
-        writer::CompositionSmtWriter,
     },
 };
 
-/// One game instance together with the sampling information that was collected for it.
-pub(crate) type GameInstanceWithSampleInfo<'a> = (GameInstanceContext<'a>, &'a SampleInfo);
-
-/// Emits the sort declarations that every proof needs: the `Bits_*` sorts occurring in `types`,
-/// plus the `Maybe`, `ReturnValue`, `TupleN`, `Empty` and `SampleId` helpers.
+/// Emits the sort declarations that every proof needs: the `Bits_*` sorts and the sorts of the
+/// user-defined types occurring in `types`, plus the `Maybe`, `ReturnValue`, `TupleN`, `Empty` and `SampleId` helpers.
 pub(crate) fn emit_base_declarations(types: &[Type]) -> Vec<SmtExpr> {
-    let mut base_declarations: Vec<SmtExpr> = vec![("set-logic", "ALL").into()];
-
-    let mut bits_sort_suffixes = HashSet::new();
-
-    for ty in types {
-        if let TypeKind::Bits(count_spec) = &ty.kind() {
-            let bits_sort_suffix = count_spec.resolved_suffix();
-
-            log::debug!("found {bits_sort_suffix}");
-
-            // ensure we don't write more than once. Earlier we also dedupe, but we dedupe
-            // identifiers, which contain more info than just the name.
-            if bits_sort_suffixes.insert(bits_sort_suffix.clone()) {
-                base_declarations.extend(hacks::BitsDeclaration(bits_sort_suffix));
-            }
-        }
-    }
-
-    base_declarations.extend(hacks::MaybeDeclaration);
-    base_declarations.push(hacks::ReturnValueDeclaration.into());
-    base_declarations.extend(hacks::TuplesDeclaration(0..32));
-    base_declarations.extend(hacks::EmptyDeclaration);
-    base_declarations.push(hacks::SampleIdDeclaration.into());
-
-    base_declarations
+    super::emit_base_declarations(types.iter().cloned())
 }
 
-/// Returns the `Bits(<theorem const>)` types induced by the integer constants of `theorem`.
+/// Returns the `Bits(<theorem const>)` types induced by the integer constants of `theorem`, and
+/// the types of its function constants.
 ///
 /// These need to be part of the type list handed to [`emit_base_declarations`], because a
 /// `Bits(n)` sort may only show up after the package parameter `n` has been resolved to a theorem
-/// constant.
+/// constant, and [`emit_theorem_paramfuncs`] declares every function constant, also one that no
+/// game of the query uses.
 pub(crate) fn theorem_const_bits_types(theorem: &Theorem) -> HashSet<Type> {
     theorem
         .consts
@@ -94,6 +61,7 @@ pub(crate) fn theorem_const_bits_types(theorem: &Theorem) -> HashSet<Type> {
                     Identifier::TheoremIdentifier(TheoremIdentifier::Const(id)),
                 ))))
             }
+            TypeKind::Fn(_, _) => Some(ty.clone()),
             _ => None,
         })
         .collect()
@@ -141,14 +109,13 @@ pub(crate) fn emit_theorem_paramfuncs(theorem: &Theorem) -> Vec<SmtExpr> {
 /// story 34). With `None` (`prove`) every body is emitted.
 pub(crate) fn emit_game_definitions<'a>(
     theorem: &'a Theorem<'a>,
-    games: &[GameInstanceWithSampleInfo<'a>],
+    games: &[GameInstanceContext<'a>],
     walked: Option<&str>,
 ) -> Vec<SmtExpr> {
     let mut out = Vec::new();
 
-    for (gctx, sample_info) in games {
-        let mut writer = CompositionSmtWriter::new(gctx.game_inst(), sample_info);
-        out.extend(writer.smt_composition_randomness());
+    for gctx in games {
+        out.extend(gctx.smt_composition_randomness());
     }
 
     out.extend(smt_package_const_definitions(games));
@@ -167,12 +134,12 @@ pub(crate) fn emit_game_definitions<'a>(
 }
 
 /// All the package const datatypes that need to be defined, skipping duplicate definitions.
-fn smt_package_const_definitions(games: &[GameInstanceWithSampleInfo]) -> Vec<SmtExpr> {
+fn smt_package_const_definitions(games: &[GameInstanceContext]) -> Vec<SmtExpr> {
     let mut already_defined = BTreeSet::new();
 
     games
         .iter()
-        .flat_map(|(gctx, _)| gctx.pkg_inst_contexts())
+        .flat_map(|gctx| gctx.pkg_inst_contexts())
         .filter_map(|pctx| {
             let pattern = pctx.datastructure_pkg_consts_pattern();
             let spec = pattern.datastructure_spec(pctx.pkg());
@@ -187,12 +154,12 @@ fn smt_package_const_definitions(games: &[GameInstanceWithSampleInfo]) -> Vec<Sm
 }
 
 /// All the package state datatypes that need to be defined, skipping duplicate definitions.
-fn smt_package_state_definitions(games: &[GameInstanceWithSampleInfo]) -> Vec<SmtExpr> {
+fn smt_package_state_definitions(games: &[GameInstanceContext]) -> Vec<SmtExpr> {
     let mut already_defined = BTreeSet::new();
 
     games
         .iter()
-        .flat_map(|(gctx, _)| gctx.pkg_inst_contexts())
+        .flat_map(|gctx| gctx.pkg_inst_contexts())
         .filter_map(|pctx| {
             let pattern = pctx.pkg_state_pattern();
             let spec = pattern.datastructure_spec(pctx.pkg());
@@ -207,12 +174,12 @@ fn smt_package_state_definitions(games: &[GameInstanceWithSampleInfo]) -> Vec<Sm
 }
 
 /// All the oracle return datatypes that need to be defined, skipping duplicate definitions.
-fn smt_package_return_definitions(games: &[GameInstanceWithSampleInfo]) -> Vec<SmtExpr> {
+fn smt_package_return_definitions(games: &[GameInstanceContext]) -> Vec<SmtExpr> {
     let mut already_defined = BTreeSet::new();
 
     games
         .iter()
-        .flat_map(|(gctx, _)| gctx.pkg_inst_contexts())
+        .flat_map(|gctx| gctx.pkg_inst_contexts())
         .flat_map(|pctx| pctx.oracle_contexts())
         .filter_map(|octx| {
             let pattern = octx.return_pattern();
@@ -228,15 +195,15 @@ fn smt_package_return_definitions(games: &[GameInstanceWithSampleInfo]) -> Vec<S
 }
 
 /// All the game state datatypes that need to be defined, skipping duplicate definitions.
-fn smt_game_state_definitions(games: &[GameInstanceWithSampleInfo]) -> Vec<SmtExpr> {
+fn smt_game_state_definitions(games: &[GameInstanceContext]) -> Vec<SmtExpr> {
     let mut already_defined = BTreeSet::new();
 
     games
         .iter()
-        .filter_map(|(gctx, sample_info)| {
+        .filter_map(|gctx| {
             let declare_info = GameStateDeclareInfo {
                 game_inst: gctx.game_inst(),
-                sample_info,
+                sample_info: gctx.sample_info(),
             };
 
             let pattern = gctx.datastructure_game_state_pattern();
@@ -262,12 +229,12 @@ fn smt_theorem_const_definition<'a>(theorem: &'a Theorem<'a>) -> Vec<SmtExpr> {
 }
 
 /// All the game const datatypes that need to be defined, skipping duplicate definitions.
-fn smt_game_const_definitions(games: &[GameInstanceWithSampleInfo]) -> Vec<SmtExpr> {
+fn smt_game_const_definitions(games: &[GameInstanceContext]) -> Vec<SmtExpr> {
     let mut already_defined = BTreeSet::new();
 
     games
         .iter()
-        .filter_map(|(gctx, _)| {
+        .filter_map(|gctx| {
             let pattern = gctx.datastructure_game_consts_pattern();
             let spec = pattern.datastructure_spec(gctx.game());
 
@@ -283,11 +250,11 @@ fn smt_game_const_definitions(games: &[GameInstanceWithSampleInfo]) -> Vec<SmtEx
 /// The functions that map the constant values of the theorem to those of a game instance.
 fn smt_theorem_game_const_mapping_definitions<'a>(
     theorem: &'a Theorem<'a>,
-    games: &[GameInstanceWithSampleInfo<'a>],
+    games: &[GameInstanceContext<'a>],
 ) -> Vec<SmtExpr> {
     games
         .iter()
-        .filter_map(|(gctx, _)| {
+        .filter_map(|gctx| {
             let game_inst = gctx.game_inst();
             define_game_const_mapping_fun(theorem, game_inst.game(), game_inst.name())
                 .map(SmtExpr::from)
@@ -296,41 +263,33 @@ fn smt_theorem_game_const_mapping_definitions<'a>(
 }
 
 /// The functions that map the constant values of a game to those of its package instances.
-fn smt_game_pkg_const_mapping_definitions(games: &[GameInstanceWithSampleInfo]) -> Vec<SmtExpr> {
-    let mut seen_game_names: HashSet<&str> = Default::default();
+fn smt_game_pkg_const_mapping_definitions(games: &[GameInstanceContext]) -> Vec<SmtExpr> {
+    // one mapping per game const sort: the sort name holds the resolved game consts
+    let mut seen_game_const_sorts: HashSet<String> = Default::default();
 
     games
         .iter()
-        .filter(|(gctx, _)| seen_game_names.insert(gctx.game_name()))
-        .flat_map(|(gctx, _)| {
-            gctx.game().pkgs.iter().filter_map(move |pkg_inst| {
-                define_pkg_const_mapping_fun(gctx.game(), &pkg_inst.pkg, &pkg_inst.name)
-                    .map(SmtExpr::from)
-            })
+        .filter(|gctx| {
+            seen_game_const_sorts.insert(gctx.datastructure_game_consts_pattern().sort_name())
         })
+        .flat_map(|gctx| gctx.smt_game_pkg_const_mapping_definitions())
         .collect()
 }
 
 /// The oracle function definitions, skipping oracles that have already been defined.
-fn smt_oracle_function_definitions(games: &[GameInstanceWithSampleInfo]) -> Vec<SmtExpr> {
+fn smt_oracle_function_definitions(games: &[GameInstanceContext]) -> Vec<SmtExpr> {
     let mut already_defined = BTreeSet::new();
 
     games
         .iter()
-        .flat_map(|(gctx, sample_info)| {
-            gctx.pkg_inst_contexts()
-                .map(move |pctx| (pctx, sample_info))
-        })
-        .flat_map(|(pctx, sample_info)| pctx.oracle_contexts().map(move |octx| (octx, sample_info)))
-        .filter_map(|(octx, sample_info)| {
-            let gctx = octx.game_inst_ctx();
+        .flat_map(|gctx| gctx.pkg_inst_contexts())
+        .flat_map(|pctx| pctx.oracle_contexts())
+        .filter_map(|octx| {
             let pctx = octx.pkg_inst_ctx();
             let pattern = octx.oracle_pattern();
 
-            let writer = CompositionSmtWriter::new(gctx.game_inst(), sample_info);
-
             if already_defined.insert(pattern.function_name()) {
-                Some(writer.smt_define_nonsplit_oracle_fn(pctx.pkg_inst(), octx.oracle_def()))
+                Some(pctx.smt_define_oracle_fn(octx.oracle_def()))
             } else {
                 None
             }
@@ -353,10 +312,10 @@ fn smt_oracle_function_definitions(games: &[GameInstanceWithSampleInfo]) -> Vec<
 /// oracle body, which the debug base frame does not hold (symbolic-execution story 34). A
 /// project lemma that names one of them fails with an undeclared symbol, not a wrong verdict.
 pub(crate) fn build_returns(
-    game_inst: &GameInstance,
+    gctx: GameInstanceContext,
     skip_return_constraint_for: Option<&str>,
 ) -> Vec<SmtExpr> {
-    let gctx = GameInstanceContext::new(game_inst);
+    let game_inst = gctx.game_inst();
     let game_name = &game_inst.game().name;
     let game_inst_name = &game_inst.name();
     let game_params = &game_inst.consts;
@@ -392,6 +351,7 @@ pub(crate) fn build_returns(
             game_params,
             pkg_name,
             pkg_params,
+            pkg_types: &pkg_inst.types,
             oracle_name,
             oracle_import_name,
         };
@@ -483,11 +443,9 @@ pub(crate) fn build_returns(
     out
 }
 
-pub(crate) fn build_rands(
-    sample_info: &SampleInfo,
-    game_inst: &GameInstance,
-) -> Vec<(SmtExpr, SmtExpr, SmtExpr)> {
-    let gctx = GameInstanceContext::new(game_inst);
+pub(crate) fn build_rands(gctx: GameInstanceContext) -> Vec<(SmtExpr, SmtExpr, SmtExpr)> {
+    let game_inst = gctx.game_inst();
+    let sample_info = gctx.sample_info();
 
     sample_info
         .positions
@@ -505,9 +463,7 @@ pub(crate) fn build_rands(
             let decl_randctr = declare_const(randctr_name.clone(), Sort::Int);
 
             // pull randomness counter for given sample_id out of the gamestate
-            let randctr = gctx
-                .smt_access_gamestate_rand(sample_info, state, sample_id)
-                .unwrap();
+            let randctr = gctx.smt_access_gamestate_rand(state, sample_id).unwrap();
 
             let constrain_randctr: SmtExpr = SmtAssert(SmtEq2 {
                 lhs: randctr_name.as_str(),

@@ -556,7 +556,9 @@ mod tests {
 
     #[test]
     fn type_user_defined_is_a_hard_error() {
-        let ty = Type::from_kind(TypeKind::UserDefined("Foo".to_string()));
+        let ty = Type::from_kind(TypeKind::UserDefined(
+            crate::types::UserDefinedType::Package("Foo".to_string()),
+        ));
         let err = translate_type(&ty, span()).unwrap_err();
         assert_eq!(
             err,

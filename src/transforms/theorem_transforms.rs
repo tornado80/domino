@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use miette::Diagnostic;
 use thiserror::Error;
 
-use crate::{theorem::GameInstance, types::Type};
+use crate::{package::Composition, theorem::GameInstance, types::Type};
 
 use super::{
     deconstructinvoke, easycryptify, loopunroll,
@@ -54,7 +54,7 @@ impl From<easycryptify::EasyCryptifyError> for EquivalenceTransformError {
 
 // Bundles the per-game-instance data produced by the transform pipeline
 #[derive(Clone, Debug)]
-pub struct GameInstAux {
+pub struct GameAux {
     pub types: HashSet<Type>,
     pub sample_info: samplify::SampleInfo,
     pub max_offsets: sample_max_counter_extractor::MaxOffsets,
@@ -63,7 +63,7 @@ pub struct GameInstAux {
 impl super::TheoremTransform for EquivalenceTransform {
     type Err = EquivalenceTransformError;
 
-    type Aux = Vec<(String, GameInstAux)>;
+    type Aux = Vec<(String, GameAux)>;
 
     fn transform_theorem<'a>(
         &self,
@@ -99,7 +99,7 @@ pub struct DebugTransform;
 impl super::TheoremTransform for DebugTransform {
     type Err = EquivalenceTransformError;
 
-    type Aux = Vec<(String, GameInstAux)>;
+    type Aux = Vec<(String, GameAux)>;
 
     fn transform_theorem<'a>(
         &self,
@@ -135,7 +135,7 @@ pub struct EasyCryptTransform;
 impl super::TheoremTransform for EasyCryptTransform {
     type Err = EquivalenceTransformError;
 
-    type Aux = Vec<(String, GameInstAux)>;
+    type Aux = Vec<(String, GameAux)>;
 
     fn transform_theorem<'a>(
         &self,
@@ -154,7 +154,7 @@ impl super::TheoremTransform for EasyCryptTransform {
 
 /// Like [`DebugTransform`], but for read-only views of a theorem (`domino html`)
 /// that never emit a randomness mapping and so don't need
-/// [`GameInstAux::max_offsets`].
+/// [`GameAux::max_offsets`].
 ///
 /// Such views render *every* game instance of a theorem, including ones that
 /// only appear in reduction hops and whose sampling loops have symbolic bounds
@@ -172,7 +172,7 @@ pub struct ViewTransform;
 impl super::TheoremTransform for ViewTransform {
     type Err = EquivalenceTransformError;
 
-    type Aux = Vec<(String, GameInstAux)>;
+    type Aux = Vec<(String, GameAux)>;
 
     fn transform_theorem<'a>(
         &self,
@@ -241,7 +241,7 @@ impl PipelineOptions {
 /// writers expect. The package-invariant check uses it for its virtual game.
 pub(crate) fn transform_game_inst(
     game_inst: &GameInstance,
-) -> Result<(GameInstance, GameInstAux), EquivalenceTransformError> {
+) -> Result<(GameInstance, GameAux), EquivalenceTransformError> {
     transform_game_inst_common(game_inst, PipelineOptions::EQUIVALENCE)
         .map(|(game_inst, (_name, aux))| (game_inst, aux))
 }
@@ -251,9 +251,19 @@ pub(crate) fn transform_game_inst(
 fn transform_game_inst_common(
     game_inst: &GameInstance,
     opts: PipelineOptions,
-) -> Result<(GameInstance, (String, GameInstAux)), EquivalenceTransformError> {
-    let comp = game_inst.game();
+) -> Result<(GameInstance, (String, GameAux)), EquivalenceTransformError> {
+    let (comp, aux) = transform_comp_common(game_inst.game(), opts)?;
+    Ok((
+        game_inst.with_other_game(comp),
+        (game_inst.name().to_string(), aux),
+    ))
+}
 
+/// The pipeline of [`transform_game_inst_common`] on a composition alone.
+fn transform_comp_common(
+    comp: &Composition,
+    opts: PipelineOptions,
+) -> Result<(Composition, GameAux), EquivalenceTransformError> {
     let (comp, types) = type_extract::Transformation(comp)
         .transform()
         .expect("type extraction transformation failed unexpectedly");
@@ -328,14 +338,23 @@ fn transform_game_inst_common(
     };
 
     Ok((
-        game_inst.with_other_game(comp),
-        (
-            game_inst.name().to_string(),
-            GameInstAux {
-                types,
-                sample_info,
-                max_offsets,
-            },
-        ),
+        comp,
+        GameAux {
+            types,
+            sample_info,
+            max_offsets,
+        },
     ))
+}
+
+/// The game-level form of [`EquivalenceTransform`]: the subgame-invariant check
+/// (`gamehops::equivalence::verify::gameinvariant`) runs it on one composition.
+impl super::GameTransform for EquivalenceTransform {
+    type Err = EquivalenceTransformError;
+
+    type Aux = GameAux;
+
+    fn transform_game(&self, comp: &Composition) -> Result<(Composition, Self::Aux), Self::Err> {
+        transform_comp_common(comp, PipelineOptions::EQUIVALENCE)
+    }
 }

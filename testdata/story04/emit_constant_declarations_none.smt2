@@ -9,12 +9,12 @@
 
 (define-fun <<game-consts-Game_MON_CCA_PKE>>
             ()
-            <GameConsts_Game_MON_CCA_PKE>
+            <GameConsts_Game_MON_CCA_PKE_<$<!pkeyl!><!skeyl!><!ptl!><!dkeyl!><!kctl!><!dctl!><!kgenr!><!kencr!>$>>
             (<gameconsts-kem_dem_cca_ssp-Game_MON_CCA_PKE> <<theorem-consts>>))
 
 (define-fun <<game-consts-Game_MOD_CCA_PKE_Real_KEM>>
             ()
-            <GameConsts_Game_MOD_CCA_PKE>
+            <GameConsts_Game_MOD_CCA_PKE_<$<!pkeyl!><!skeyl!><!ptl!><!dkeyl!><!kctl!><!dctl!><!kgenr!><!kencr!>$>>
             (<gameconsts-kem_dem_cca_ssp-Game_MOD_CCA_PKE_Real_KEM> <<theorem-consts>>))
 
 (declare-const <arg-Game_MON_CCA_PKE-PKENC-m0>

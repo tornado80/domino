@@ -4,8 +4,8 @@
 (declare-datatype Ctr-Get-calls
                   ((mk-Ctr-Get-calls (Ctr-Get-calls-1 (Maybe Bits_n)))))
 
-(declare-datatype <PackageConsts_Ctr>
-                  ((<mk-pkg-consts-Ctr> (<pkg-consts-Ctr-n> Int))))
+(declare-datatype <PackageConsts_Ctr_<$<!n!>$>>
+                  ((<mk-pkg-consts-Ctr-<$<!n!>$>> (<pkg-consts-Ctr-<$<!n!>$>-n> Int))))
 
 (declare-datatype <PackageState_Ctr_<$<!n!>$>>
                   ((<mk-pkg-state-Ctr-<$<!n!>$>> (<pkg-state-Ctr-<$<!n!>$>-ctr> Int)
@@ -15,23 +15,23 @@
 (declare-datatype <TheoremConsts_Ctr$Invariant>
                   ((<mk-theorem-consts-Ctr$Invariant> (<theorem-consts-Ctr$Invariant-n> Int))))
 
-(declare-datatype <GameConsts_Ctr$Invariant>
-                  ((<mk-game-consts-Ctr$Invariant> (<game-consts-Ctr$Invariant-n> Int))))
+(declare-datatype <GameConsts_Ctr$Invariant_<$<!n!>$>>
+                  ((<mk-game-consts-Ctr$Invariant-<$<!n!>$>> (<game-consts-Ctr$Invariant-<$<!n!>$>-n> Int))))
 
 (declare-datatype <GameState_Ctr$Invariant_<$<!n!>$>>
                   ((<mk-game-Ctr$Invariant-<$<!n!>$>> (<game-Ctr$Invariant-<$<!n!>$>-pkgstate-Ctr> <PackageState_Ctr_<$<!n!>$>>))))
 
 (define-fun <gameconsts-Ctr$Invariant-Ctr$Invariant>
             ((<theorem-consts> <TheoremConsts_Ctr$Invariant>))
-            <GameConsts_Ctr$Invariant>
+            <GameConsts_Ctr$Invariant_<$<!n!>$>>
             (let ((n (<theorem-consts-Ctr$Invariant-n> <theorem-consts>)))
-                 (<mk-game-consts-Ctr$Invariant> n)))
+                 (<mk-game-consts-Ctr$Invariant-<$<!n!>$>> n)))
 
-(define-fun <pkgconsts-Ctr$Invariant-Ctr>
-            ((<game-consts> <GameConsts_Ctr$Invariant>))
-            <PackageConsts_Ctr>
-            (let ((n (<game-consts-Ctr$Invariant-n> <game-consts>)))
-                 (<mk-pkg-consts-Ctr> n)))
+(define-fun <pkgconsts-Ctr$Invariant-<$<!n!>$>-Ctr>
+            ((<game-consts> <GameConsts_Ctr$Invariant_<$<!n!>$>>))
+            <PackageConsts_Ctr_<$<!n!>$>>
+            (let ((n (<game-consts-Ctr$Invariant-<$<!n!>$>-n> <game-consts>)))
+                 (<mk-pkg-consts-Ctr-<$<!n!>$>> n)))
 
 (declare-datatype <OracleReturn_Ctr$Invariant_<$<!n!>$>_Ctr_<$<!n!>$>_Step>
                   ((<mk-oracle-return-Ctr$Invariant-<$<!n!>$>-Ctr-<$<!n!>$>-Step> (<oracle-return-Ctr$Invariant-<$<!n!>$>-Ctr-<$<!n!>$>-Step-game-state> <GameState_Ctr$Invariant_<$<!n!>$>>)
@@ -47,13 +47,13 @@
 
 (define-fun <oracle-Ctr$Invariant-Ctr$Invariant-Ctr-Ctr-<$<!n!>$>-Step>
             ((<game-state> <GameState_Ctr$Invariant_<$<!n!>$>>)
-             (<game-consts> <GameConsts_Ctr$Invariant>)
+             (<game-consts> <GameConsts_Ctr$Invariant_<$<!n!>$>>)
              (x Int)
              (calls$ Ctr-Step-calls))
             <OracleReturn_Ctr$Invariant_<$<!n!>$>_Ctr_<$<!n!>$>_Step>
             (let ((ctr (<pkg-state-Ctr-<$<!n!>$>-ctr> (<game-Ctr$Invariant-<$<!n!>$>-pkgstate-Ctr> <game-state>)))
                   (seen (<pkg-state-Ctr-<$<!n!>$>-seen> (<game-Ctr$Invariant-<$<!n!>$>-pkgstate-Ctr> <game-state>))))
-                 (let ((n (<pkg-consts-Ctr-n> (<pkgconsts-Ctr$Invariant-Ctr> <game-consts>))))
+                 (let ((n (<pkg-consts-Ctr-<$<!n!>$>-n> (<pkgconsts-Ctr$Invariant-<$<!n!>$>-Ctr> <game-consts>))))
                       (let ((open$1 (Ctr-Step-calls-1 calls$)))
                            (ite (>= x
                                     0)
@@ -81,24 +81,24 @@
 
 (define-fun <oracle-Ctr$Invariant-Ctr$Invariant-Ctr-Ctr-<$<!n!>$>-Peek>
             ((<game-state> <GameState_Ctr$Invariant_<$<!n!>$>>)
-             (<game-consts> <GameConsts_Ctr$Invariant>))
+             (<game-consts> <GameConsts_Ctr$Invariant_<$<!n!>$>>))
             <OracleReturn_Ctr$Invariant_<$<!n!>$>_Ctr_<$<!n!>$>_Peek>
             (let ((ctr (<pkg-state-Ctr-<$<!n!>$>-ctr> (<game-Ctr$Invariant-<$<!n!>$>-pkgstate-Ctr> <game-state>)))
                   (seen (<pkg-state-Ctr-<$<!n!>$>-seen> (<game-Ctr$Invariant-<$<!n!>$>-pkgstate-Ctr> <game-state>))))
-                 (let ((n (<pkg-consts-Ctr-n> (<pkgconsts-Ctr$Invariant-Ctr> <game-consts>))))
+                 (let ((n (<pkg-consts-Ctr-<$<!n!>$>-n> (<pkgconsts-Ctr$Invariant-<$<!n!>$>-Ctr> <game-consts>))))
                       (<mk-oracle-return-Ctr$Invariant-<$<!n!>$>-Ctr-<$<!n!>$>-Peek> (<mk-game-Ctr$Invariant-<$<!n!>$>> (<mk-pkg-state-Ctr-<$<!n!>$>> ctr
                                                                                                                                                       seen))
                                                                                      (mk-return-value ctr)))))
 
 (define-fun <oracle-Ctr$Invariant-Ctr$Invariant-Ctr-Ctr-<$<!n!>$>-Get>
             ((<game-state> <GameState_Ctr$Invariant_<$<!n!>$>>)
-             (<game-consts> <GameConsts_Ctr$Invariant>)
+             (<game-consts> <GameConsts_Ctr$Invariant_<$<!n!>$>>)
              (x Int)
              (calls$ Ctr-Get-calls))
             <OracleReturn_Ctr$Invariant_<$<!n!>$>_Ctr_<$<!n!>$>_Get>
             (let ((ctr (<pkg-state-Ctr-<$<!n!>$>-ctr> (<game-Ctr$Invariant-<$<!n!>$>-pkgstate-Ctr> <game-state>)))
                   (seen (<pkg-state-Ctr-<$<!n!>$>-seen> (<game-Ctr$Invariant-<$<!n!>$>-pkgstate-Ctr> <game-state>))))
-                 (let ((n (<pkg-consts-Ctr-n> (<pkgconsts-Ctr$Invariant-Ctr> <game-consts>))))
+                 (let ((n (<pkg-consts-Ctr-<$<!n!>$>-n> (<pkgconsts-Ctr$Invariant-<$<!n!>$>-Ctr> <game-consts>))))
                       (let ((open$1 (Ctr-Get-calls-1 calls$)))
                            (ite (= open$1
                                    (as mk-none
@@ -120,7 +120,7 @@
 
 (define-fun <<game-consts-Ctr$Invariant>>
             ()
-            <GameConsts_Ctr$Invariant>
+            <GameConsts_Ctr$Invariant_<$<!n!>$>>
             (<gameconsts-Ctr$Invariant-Ctr$Invariant> <<theorem-consts>>))
 
 (declare-const <arg-Ctr$Invariant-Step-x>

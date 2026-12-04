@@ -29,7 +29,7 @@ use crate::{
         Assignment, AssignmentRhs, CodeBlock, IfThenElse, InvokeOracle, Pattern, Statement,
     },
     transforms::loopunroll,
-    types::{Type, TypeKind},
+    types::{Type, TypeKind, UserDefinedType},
 };
 
 use super::error::{Error, Result};
@@ -69,9 +69,8 @@ fn close_oracle(pkg: &Package, odef: &OracleDef) -> Result<OracleDef> {
         return Ok(odef.clone());
     }
 
-    let record_ty = Type::from_kind(TypeKind::UserDefined(record_name(
-        &pkg.name,
-        &odef.sig.name,
+    let record_ty = Type::from_kind(TypeKind::UserDefined(UserDefinedType::CallRecord(
+        record_name(&pkg.name, &odef.sig.name),
     )));
     let calls_arg =
         Identifier::PackageIdentifier(PackageIdentifier::OracleArg(PackageOracleArgIdentifier {
@@ -301,7 +300,7 @@ package Ctr {
         assert_eq!(name, CALLS_ARG);
         assert_eq!(
             *ty.kind(),
-            TypeKind::UserDefined("Ctr-Step-calls".to_string())
+            TypeKind::UserDefined(UserDefinedType::CallRecord("Ctr-Step-calls".to_string()))
         );
         let Statement::Assignment(
             Assignment {

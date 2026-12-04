@@ -63,9 +63,7 @@ use crate::identifier::Identifier;
 use crate::theorem::GameInstance;
 use crate::transforms::samplify::SampleInfo;
 use crate::types::{Type, TypeKind};
-use crate::writers::smt::contexts::{
-    GameInstanceContext, GenericOracleContext, OracleContext, PackageInstanceContext,
-};
+use crate::writers::smt::contexts::{GameInstanceContext, OracleContext, PackageInstanceContext};
 use crate::writers::smt::declare::declare_const;
 use crate::writers::smt::exprs::{SmtAs, SmtAssert, SmtEq2, SmtExpr, SmtNot};
 use crate::writers::smt::names;
@@ -624,7 +622,7 @@ impl<'a> Executor<'a> {
         side: Side,
         max_paths: Option<usize>,
     ) -> Result<Self, ExecError> {
-        let gctx = GameInstanceContext::new(game_inst);
+        let gctx = GameInstanceContext::new(game_inst, sample_info);
 
         let export = game_inst
             .game()
@@ -1269,7 +1267,7 @@ impl<'a> Executor<'a> {
             let pkg_state_term = reconstruct_pkg_state(&pctx, &st);
             let next = self
                 .gctx
-                .smt_update_gamestate_pkgstate(game_state, self.sample_info, &name, pkg_state_term)
+                .smt_update_gamestate_pkgstate(game_state, &name, pkg_state_term)
                 .expect("package instance exists");
             game_state = rebind_gs(self, &mut st, next);
         }
@@ -1667,7 +1665,7 @@ impl<'a> SideExec<'a> {
 ///
 /// `game_inst` must be the post-[`crate::transforms::theorem_transforms::DebugTransform`]
 /// instance `inlined` was produced from; `sample_info` its matching
-/// `GameInstAux::sample_info`.
+/// `GameAux::sample_info`.
 pub fn execute(
     inlined: &InlinedOracle,
     game_inst: &GameInstance,
@@ -1735,12 +1733,12 @@ pub fn execute_streaming_with_oracle(
 mod tests {
     use super::*;
     use crate::project::Project as _;
-    use crate::transforms::theorem_transforms::{DebugTransform, GameInstAux};
+    use crate::transforms::theorem_transforms::{DebugTransform, GameAux};
     use crate::transforms::TheoremTransform;
 
     fn with_debug<F>(dir: &str, theorem_name: &str, f: F)
     where
-        F: FnOnce(&crate::theorem::Theorem, &[(String, GameInstAux)]),
+        F: FnOnce(&crate::theorem::Theorem, &[(String, GameAux)]),
     {
         let files = crate::project::DirectoryFiles::load(std::path::Path::new(dir)).unwrap();
         let project =
@@ -1750,7 +1748,7 @@ mod tests {
         f(&theorem, &auxs);
     }
 
-    fn sample_info_for<'a>(auxs: &'a [(String, GameInstAux)], game_inst: &str) -> &'a SampleInfo {
+    fn sample_info_for<'a>(auxs: &'a [(String, GameAux)], game_inst: &str) -> &'a SampleInfo {
         &auxs
             .iter()
             .find(|(n, _)| n == game_inst)

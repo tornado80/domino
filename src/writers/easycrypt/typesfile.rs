@@ -16,7 +16,7 @@ use super::types::{bits_suffix, bits_type_name, func_op_name, translate_type};
 use super::EcExportError;
 
 /// Theorem-level Domino constructs — `Theorem::consts`, and the union of a
-/// theorem's game-instance types (`GameInstAux::types`, story 05 unions
+/// theorem's game-instance types (`GameAux::types`, story 05 unions
 /// these across `theorem.instances`) — carry no [`SourceSpan`] in Domino's
 /// data model, unlike statements and package field declarations. `Types.ec`
 /// errors therefore point at this zero-length placeholder rather than real
@@ -30,7 +30,7 @@ fn theorem_level_span() -> SourceSpan {
 }
 
 /// Build `Types.ec` for `theorem`, given the union of `Type`s its game
-/// instances mention (`GameInstAux::types`, unioned over `theorem.instances`
+/// instances mention (`GameAux::types`, unioned over `theorem.instances`
 /// — the caller's job, since that union is a transform output this module
 /// doesn't produce).
 ///

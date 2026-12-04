@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
+use std::collections::HashSet;
+
 use crate::{
-    transforms::samplify::SampleInfo,
-    types::Type,
+    hacks,
+    types::{Type, TypeKind, UserDefinedType},
     writers::smt::{exprs::SmtExpr, names},
 };
 
@@ -14,21 +16,11 @@ impl GlobalContext {
     }
 }
 
-//mod game;
 mod equivalence;
 pub(crate) mod game_defs;
 mod game_inst;
 mod oracle;
 mod pkg_inst;
-//mod split_oracle;
-
-// #[derive(Clone, Debug)]
-// pub struct SplitOracleContext<'a> {
-//     game_inst_context: GameInstanceContext<'a>,
-//     pkg_inst_offs: usize,
-//     split_oracle_offs: usize,
-//     partials: &'a PartialsDatatype,
-// }
 
 pub use equivalence::EquivalenceContext;
 pub(crate) use equivalence::{game_invariant_claim_name, package_invariant_claim_name};
@@ -36,27 +28,74 @@ pub use game_inst::GameInstanceContext;
 pub use oracle::OracleContext;
 pub use pkg_inst::PackageInstanceContext;
 
-pub trait GenericOracleContext<'a> {
-    fn game_inst_ctx(&self) -> GameInstanceContext<'a>;
-    fn pkg_inst_ctx(&self) -> PackageInstanceContext<'a>;
+/// The sort declarations that every proof needs: a `Bits_*` sort for each bit length and a sort
+/// for each type parameter in `types`, in the order of their first use there, then the
+/// `Maybe`, `ReturnValue`, `TupleN`, `Empty` and `SampleId` helpers.
+fn emit_base_declarations(types: impl IntoIterator<Item = Type>) -> Vec<SmtExpr> {
+    #[derive(Default)]
+    struct Sorts {
+        seen: HashSet<String>,
+        bits_suffixes: Vec<String>,
+        user_defined: Vec<String>,
+    }
 
-    fn oracle_name(&self) -> &'a str;
-    fn oracle_args(&self) -> &'a [(String, Type)];
-    fn oracle_return_type(&self) -> &'a Type;
+    impl Sorts {
+        fn add_type(&mut self, ty: &Type) {
+            match ty.kind() {
+                TypeKind::Bits(count_spec) => {
+                    let suffix = count_spec.resolved_suffix();
+                    // dedupe on the sort name: two count specs can resolve to the same suffix
+                    if self.seen.insert(format!("Bits_{suffix}")) {
+                        self.bits_suffixes.push(suffix);
+                    }
+                }
+                TypeKind::List(inner_ty) | TypeKind::Set(inner_ty) | TypeKind::Maybe(inner_ty) => {
+                    self.add_type(inner_ty)
+                }
+                TypeKind::Fn(arg_tys, return_ty) => {
+                    arg_tys.iter().for_each(|ty| self.add_type(ty));
+                    self.add_type(return_ty);
+                }
+                TypeKind::Table(index_ty, value_ty) => {
+                    self.add_type(index_ty);
+                    self.add_type(value_ty);
+                }
+                TypeKind::Tuple(inner_tys) => inner_tys.iter().for_each(|ty| self.add_type(ty)),
+                // a call record is declared as a datatype of its own
+                TypeKind::UserDefined(UserDefinedType::CallRecord(_)) => {}
+                TypeKind::UserDefined(name) => {
+                    if self.seen.insert(name.to_string()) {
+                        self.user_defined.push(name.to_string());
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
 
-    fn smt_write_back_state(&self, sample_info: &SampleInfo) -> SmtExpr;
-    fn smt_game_state(&self) -> SmtExpr;
+    let mut sorts = Sorts::default();
+    for ty in types {
+        sorts.add_type(&ty);
+    }
 
-    fn smt_construct_abort<S: Into<SmtExpr>>(&self, game_state: S) -> SmtExpr;
+    let mut base_declarations: Vec<SmtExpr> = vec![("set-logic", "ALL").into()];
+    base_declarations.extend(
+        sorts
+            .bits_suffixes
+            .into_iter()
+            .flat_map(hacks::BitsDeclaration),
+    );
+    base_declarations.extend(
+        sorts
+            .user_defined
+            .into_iter()
+            .map(|name| -> SmtExpr { ("declare-sort", name, 0).into() }),
+    );
+    base_declarations.extend(hacks::MaybeDeclaration);
+    base_declarations.push(hacks::ReturnValueDeclaration.into());
+    base_declarations.extend(hacks::TuplesDeclaration(0..32));
+    base_declarations.extend(hacks::EmptyDeclaration);
+    base_declarations.push(hacks::SampleIdDeclaration.into());
 
-    fn smt_call_oracle_fn<
-        GameState: Into<SmtExpr>,
-        GameConsts: Into<SmtExpr>,
-        Args: IntoIterator<Item = SmtExpr>,
-    >(
-        &self,
-        game_state: GameState,
-        game_consts: GameConsts,
-        args: Args,
-    ) -> Option<SmtExpr>;
+    base_declarations
 }

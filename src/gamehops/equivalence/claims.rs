@@ -41,6 +41,7 @@ impl<'a> Declarations<'a> {
                 },
                 SmtStatementKind::PackageInvariant { .. }
                 | SmtStatementKind::GameInvariant { .. }
+                | SmtStatementKind::SubGameInvariant { .. }
                 | SmtStatementKind::Other => {}
             }
         }

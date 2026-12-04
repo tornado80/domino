@@ -1157,23 +1157,23 @@
              (SampleId Int)
              Bits_kgenr)
 
-(declare-datatype <PackageConsts_Scheme_KEM>
-                  ((<mk-pkg-consts-Scheme_KEM> (<pkg-consts-Scheme_KEM-pkeyl> Int)
-                                               (<pkg-consts-Scheme_KEM-skeyl> Int)
-                                               (<pkg-consts-Scheme_KEM-dkeyl> Int)
-                                               (<pkg-consts-Scheme_KEM-kctl> Int)
-                                               (<pkg-consts-Scheme_KEM-kgenr> Int)
-                                               (<pkg-consts-Scheme_KEM-kencr> Int))))
+(declare-datatype <PackageConsts_Scheme_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>
+                  ((<mk-pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>> (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkeyl> Int)
+                                                                                                         (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-skeyl> Int)
+                                                                                                         (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-dkeyl> Int)
+                                                                                                         (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-kctl> Int)
+                                                                                                         (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-kgenr> Int)
+                                                                                                         (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-kencr> Int))))
 
-(declare-datatype <PackageConsts_Key>
-                  ((<mk-pkg-consts-Key> (<pkg-consts-Key-b> Bool)
-                                        (<pkg-consts-Key-dkeyl> Int))))
+(declare-datatype <PackageConsts_Key_<$<!dkeyl!>$>>
+                  ((<mk-pkg-consts-Key-<$<!dkeyl!>$>> (<pkg-consts-Key-<$<!dkeyl!>$>-b> Bool)
+                                                      (<pkg-consts-Key-<$<!dkeyl!>$>-dkeyl> Int))))
 
-(declare-datatype <PackageConsts_KEM>
-                  ((<mk-pkg-consts-KEM> (<pkg-consts-KEM-pkeyl> Int)
-                                        (<pkg-consts-KEM-skeyl> Int)
-                                        (<pkg-consts-KEM-dkeyl> Int)
-                                        (<pkg-consts-KEM-kctl> Int))))
+(declare-datatype <PackageConsts_KEM_<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>>
+                  ((<mk-pkg-consts-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>> (<pkg-consts-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-pkeyl> Int)
+                                                                                (<pkg-consts-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-skeyl> Int)
+                                                                                (<pkg-consts-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-dkeyl> Int)
+                                                                                (<pkg-consts-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-kctl> Int))))
 
 (declare-datatype <PackageState_Scheme_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>
                   ((<mk-pkg-state-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>)))
@@ -1195,14 +1195,14 @@
                                                                (<theorem-consts-Game_CCA_KEM$Invariant-skeyl> Int)
                                                                (<theorem-consts-Game_CCA_KEM$Invariant-b> Bool))))
 
-(declare-datatype <GameConsts_Game_CCA_KEM>
-                  ((<mk-game-consts-Game_CCA_KEM> (<game-consts-Game_CCA_KEM-b> Bool)
-                                                  (<game-consts-Game_CCA_KEM-dkeyl> Int)
-                                                  (<game-consts-Game_CCA_KEM-kctl> Int)
-                                                  (<game-consts-Game_CCA_KEM-kencr> Int)
-                                                  (<game-consts-Game_CCA_KEM-kgenr> Int)
-                                                  (<game-consts-Game_CCA_KEM-pkeyl> Int)
-                                                  (<game-consts-Game_CCA_KEM-skeyl> Int))))
+(declare-datatype <GameConsts_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>
+                  ((<mk-game-consts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>> (<game-consts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-b> Bool)
+                                                                                                            (<game-consts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-dkeyl> Int)
+                                                                                                            (<game-consts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-kctl> Int)
+                                                                                                            (<game-consts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-kencr> Int)
+                                                                                                            (<game-consts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-kgenr> Int)
+                                                                                                            (<game-consts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkeyl> Int)
+                                                                                                            (<game-consts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-skeyl> Int))))
 
 (declare-datatype <GameState_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>
                   ((<mk-game-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>> (<game-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkgstate-Scheme_KEM> <PackageState_Scheme_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>)
@@ -1214,7 +1214,7 @@
 
 (define-fun <gameconsts-Game_CCA_KEM$Invariant-Game_CCA_KEM>
             ((<theorem-consts> <TheoremConsts_Game_CCA_KEM$Invariant>))
-            <GameConsts_Game_CCA_KEM>
+            <GameConsts_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>
             (let ((dkeyl (<theorem-consts-Game_CCA_KEM$Invariant-dkeyl> <theorem-consts>))
                   (kctl (<theorem-consts-Game_CCA_KEM$Invariant-kctl> <theorem-consts>))
                   (kencr (<theorem-consts-Game_CCA_KEM$Invariant-kencr> <theorem-consts>))
@@ -1222,17 +1222,17 @@
                   (pkeyl (<theorem-consts-Game_CCA_KEM$Invariant-pkeyl> <theorem-consts>))
                   (skeyl (<theorem-consts-Game_CCA_KEM$Invariant-skeyl> <theorem-consts>))
                   (b (<theorem-consts-Game_CCA_KEM$Invariant-b> <theorem-consts>)))
-                 (<mk-game-consts-Game_CCA_KEM> b
-                                                dkeyl
-                                                kctl
-                                                kencr
-                                                kgenr
-                                                pkeyl
-                                                skeyl)))
+                 (<mk-game-consts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>> b
+                                                                                                          dkeyl
+                                                                                                          kctl
+                                                                                                          kencr
+                                                                                                          kgenr
+                                                                                                          pkeyl
+                                                                                                          skeyl)))
 
 (define-fun <gameconsts-Game_CCA_KEM$Invariant-Game_CCA_KEM$side>
             ((<theorem-consts> <TheoremConsts_Game_CCA_KEM$Invariant>))
-            <GameConsts_Game_CCA_KEM>
+            <GameConsts_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>
             (let ((dkeyl (<theorem-consts-Game_CCA_KEM$Invariant-dkeyl> <theorem-consts>))
                   (kctl (<theorem-consts-Game_CCA_KEM$Invariant-kctl> <theorem-consts>))
                   (kencr (<theorem-consts-Game_CCA_KEM$Invariant-kencr> <theorem-consts>))
@@ -1240,58 +1240,58 @@
                   (pkeyl (<theorem-consts-Game_CCA_KEM$Invariant-pkeyl> <theorem-consts>))
                   (skeyl (<theorem-consts-Game_CCA_KEM$Invariant-skeyl> <theorem-consts>))
                   (b (<theorem-consts-Game_CCA_KEM$Invariant-b> <theorem-consts>)))
-                 (<mk-game-consts-Game_CCA_KEM> b
-                                                dkeyl
-                                                kctl
-                                                kencr
-                                                kgenr
-                                                pkeyl
-                                                skeyl)))
+                 (<mk-game-consts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>> b
+                                                                                                          dkeyl
+                                                                                                          kctl
+                                                                                                          kencr
+                                                                                                          kgenr
+                                                                                                          pkeyl
+                                                                                                          skeyl)))
 
-(define-fun <pkgconsts-Game_CCA_KEM-Scheme_KEM>
-            ((<game-consts> <GameConsts_Game_CCA_KEM>))
-            <PackageConsts_Scheme_KEM>
-            (let ((b (<game-consts-Game_CCA_KEM-b> <game-consts>))
-                  (dkeyl (<game-consts-Game_CCA_KEM-dkeyl> <game-consts>))
-                  (kctl (<game-consts-Game_CCA_KEM-kctl> <game-consts>))
-                  (kencr (<game-consts-Game_CCA_KEM-kencr> <game-consts>))
-                  (kgenr (<game-consts-Game_CCA_KEM-kgenr> <game-consts>))
-                  (pkeyl (<game-consts-Game_CCA_KEM-pkeyl> <game-consts>))
-                  (skeyl (<game-consts-Game_CCA_KEM-skeyl> <game-consts>)))
-                 (<mk-pkg-consts-Scheme_KEM> pkeyl
-                                             skeyl
-                                             dkeyl
-                                             kctl
-                                             kgenr
-                                             kencr)))
+(define-fun <pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM>
+            ((<game-consts> <GameConsts_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>))
+            <PackageConsts_Scheme_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>
+            (let ((b (<game-consts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-b> <game-consts>))
+                  (dkeyl (<game-consts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-dkeyl> <game-consts>))
+                  (kctl (<game-consts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-kctl> <game-consts>))
+                  (kencr (<game-consts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-kencr> <game-consts>))
+                  (kgenr (<game-consts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-kgenr> <game-consts>))
+                  (pkeyl (<game-consts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkeyl> <game-consts>))
+                  (skeyl (<game-consts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-skeyl> <game-consts>)))
+                 (<mk-pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>> pkeyl
+                                                                                                       skeyl
+                                                                                                       dkeyl
+                                                                                                       kctl
+                                                                                                       kgenr
+                                                                                                       kencr)))
 
-(define-fun <pkgconsts-Game_CCA_KEM-Key>
-            ((<game-consts> <GameConsts_Game_CCA_KEM>))
-            <PackageConsts_Key>
-            (let ((b (<game-consts-Game_CCA_KEM-b> <game-consts>))
-                  (dkeyl (<game-consts-Game_CCA_KEM-dkeyl> <game-consts>))
-                  (kctl (<game-consts-Game_CCA_KEM-kctl> <game-consts>))
-                  (kencr (<game-consts-Game_CCA_KEM-kencr> <game-consts>))
-                  (kgenr (<game-consts-Game_CCA_KEM-kgenr> <game-consts>))
-                  (pkeyl (<game-consts-Game_CCA_KEM-pkeyl> <game-consts>))
-                  (skeyl (<game-consts-Game_CCA_KEM-skeyl> <game-consts>)))
-                 (<mk-pkg-consts-Key> b
-                                      dkeyl)))
+(define-fun <pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Key>
+            ((<game-consts> <GameConsts_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>))
+            <PackageConsts_Key_<$<!dkeyl!>$>>
+            (let ((b (<game-consts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-b> <game-consts>))
+                  (dkeyl (<game-consts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-dkeyl> <game-consts>))
+                  (kctl (<game-consts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-kctl> <game-consts>))
+                  (kencr (<game-consts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-kencr> <game-consts>))
+                  (kgenr (<game-consts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-kgenr> <game-consts>))
+                  (pkeyl (<game-consts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkeyl> <game-consts>))
+                  (skeyl (<game-consts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-skeyl> <game-consts>)))
+                 (<mk-pkg-consts-Key-<$<!dkeyl!>$>> b
+                                                    dkeyl)))
 
-(define-fun <pkgconsts-Game_CCA_KEM-KEM>
-            ((<game-consts> <GameConsts_Game_CCA_KEM>))
-            <PackageConsts_KEM>
-            (let ((b (<game-consts-Game_CCA_KEM-b> <game-consts>))
-                  (dkeyl (<game-consts-Game_CCA_KEM-dkeyl> <game-consts>))
-                  (kctl (<game-consts-Game_CCA_KEM-kctl> <game-consts>))
-                  (kencr (<game-consts-Game_CCA_KEM-kencr> <game-consts>))
-                  (kgenr (<game-consts-Game_CCA_KEM-kgenr> <game-consts>))
-                  (pkeyl (<game-consts-Game_CCA_KEM-pkeyl> <game-consts>))
-                  (skeyl (<game-consts-Game_CCA_KEM-skeyl> <game-consts>)))
-                 (<mk-pkg-consts-KEM> pkeyl
-                                      skeyl
-                                      dkeyl
-                                      kctl)))
+(define-fun <pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-KEM>
+            ((<game-consts> <GameConsts_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>))
+            <PackageConsts_KEM_<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>>
+            (let ((b (<game-consts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-b> <game-consts>))
+                  (dkeyl (<game-consts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-dkeyl> <game-consts>))
+                  (kctl (<game-consts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-kctl> <game-consts>))
+                  (kencr (<game-consts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-kencr> <game-consts>))
+                  (kgenr (<game-consts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-kgenr> <game-consts>))
+                  (pkeyl (<game-consts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkeyl> <game-consts>))
+                  (skeyl (<game-consts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-skeyl> <game-consts>)))
+                 (<mk-pkg-consts-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>> pkeyl
+                                                                              skeyl
+                                                                              dkeyl
+                                                                              kctl)))
 
 (declare-datatype <OracleReturn_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>_Scheme_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>_KEM_GEN>
                   ((<mk-oracle-return-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-KEM_GEN> (<oracle-return-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-KEM_GEN-game-state> <GameState_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>)
@@ -1329,14 +1329,14 @@
 
 (define-fun <oracle-Game_CCA_KEM-Game_CCA_KEM-Scheme_KEM-Scheme_KEM-<$<!dkeyl!><!kctl!><!kem_decaps!><!kem_encaps!><!kem_gen!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-KEM_GEN>
             ((<game-state> <GameState_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>)
-             (<game-consts> <GameConsts_Game_CCA_KEM>))
+             (<game-consts> <GameConsts_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>))
             <OracleReturn_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>_Scheme_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>_KEM_GEN>
-            (let ((pkeyl (<pkg-consts-Scheme_KEM-pkeyl> (<pkgconsts-Game_CCA_KEM-Scheme_KEM> <game-consts>)))
-                  (skeyl (<pkg-consts-Scheme_KEM-skeyl> (<pkgconsts-Game_CCA_KEM-Scheme_KEM> <game-consts>)))
-                  (dkeyl (<pkg-consts-Scheme_KEM-dkeyl> (<pkgconsts-Game_CCA_KEM-Scheme_KEM> <game-consts>)))
-                  (kctl (<pkg-consts-Scheme_KEM-kctl> (<pkgconsts-Game_CCA_KEM-Scheme_KEM> <game-consts>)))
-                  (kgenr (<pkg-consts-Scheme_KEM-kgenr> (<pkgconsts-Game_CCA_KEM-Scheme_KEM> <game-consts>)))
-                  (kencr (<pkg-consts-Scheme_KEM-kencr> (<pkgconsts-Game_CCA_KEM-Scheme_KEM> <game-consts>))))
+            (let ((pkeyl (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM> <game-consts>)))
+                  (skeyl (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-skeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM> <game-consts>)))
+                  (dkeyl (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-dkeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM> <game-consts>)))
+                  (kctl (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-kctl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM> <game-consts>)))
+                  (kgenr (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-kgenr> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM> <game-consts>)))
+                  (kencr (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-kencr> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM> <game-consts>))))
                  (let ((r (__sample-rand-Game_CCA_KEM-Bits_kgenr (sample-id "Scheme_KEM"
                                                                             "KEM_GEN"
                                                                             "kem_gen")
@@ -1358,15 +1358,15 @@
 
 (define-fun <oracle-Game_CCA_KEM-Game_CCA_KEM-Scheme_KEM-Scheme_KEM-<$<!dkeyl!><!kctl!><!kem_decaps!><!kem_encaps!><!kem_gen!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-KEM_ENCAPS>
             ((<game-state> <GameState_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>)
-             (<game-consts> <GameConsts_Game_CCA_KEM>)
+             (<game-consts> <GameConsts_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>)
              (pk Bits_pkeyl))
             <OracleReturn_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>_Scheme_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>_KEM_ENCAPS>
-            (let ((pkeyl (<pkg-consts-Scheme_KEM-pkeyl> (<pkgconsts-Game_CCA_KEM-Scheme_KEM> <game-consts>)))
-                  (skeyl (<pkg-consts-Scheme_KEM-skeyl> (<pkgconsts-Game_CCA_KEM-Scheme_KEM> <game-consts>)))
-                  (dkeyl (<pkg-consts-Scheme_KEM-dkeyl> (<pkgconsts-Game_CCA_KEM-Scheme_KEM> <game-consts>)))
-                  (kctl (<pkg-consts-Scheme_KEM-kctl> (<pkgconsts-Game_CCA_KEM-Scheme_KEM> <game-consts>)))
-                  (kgenr (<pkg-consts-Scheme_KEM-kgenr> (<pkgconsts-Game_CCA_KEM-Scheme_KEM> <game-consts>)))
-                  (kencr (<pkg-consts-Scheme_KEM-kencr> (<pkgconsts-Game_CCA_KEM-Scheme_KEM> <game-consts>))))
+            (let ((pkeyl (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM> <game-consts>)))
+                  (skeyl (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-skeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM> <game-consts>)))
+                  (dkeyl (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-dkeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM> <game-consts>)))
+                  (kctl (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-kctl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM> <game-consts>)))
+                  (kgenr (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-kgenr> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM> <game-consts>)))
+                  (kencr (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-kencr> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM> <game-consts>))))
                  (let ((r (__sample-rand-Game_CCA_KEM-Bits_kencr (sample-id "Scheme_KEM"
                                                                             "KEM_ENCAPS"
                                                                             "kem_encaps")
@@ -1393,16 +1393,16 @@
 
 (define-fun <oracle-Game_CCA_KEM-Game_CCA_KEM-Scheme_KEM-Scheme_KEM-<$<!dkeyl!><!kctl!><!kem_decaps!><!kem_encaps!><!kem_gen!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-KEM_DECAPS>
             ((<game-state> <GameState_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>)
-             (<game-consts> <GameConsts_Game_CCA_KEM>)
+             (<game-consts> <GameConsts_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>)
              (sk Bits_skeyl)
              (c Bits_kctl))
             <OracleReturn_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>_Scheme_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>_KEM_DECAPS>
-            (let ((pkeyl (<pkg-consts-Scheme_KEM-pkeyl> (<pkgconsts-Game_CCA_KEM-Scheme_KEM> <game-consts>)))
-                  (skeyl (<pkg-consts-Scheme_KEM-skeyl> (<pkgconsts-Game_CCA_KEM-Scheme_KEM> <game-consts>)))
-                  (dkeyl (<pkg-consts-Scheme_KEM-dkeyl> (<pkgconsts-Game_CCA_KEM-Scheme_KEM> <game-consts>)))
-                  (kctl (<pkg-consts-Scheme_KEM-kctl> (<pkgconsts-Game_CCA_KEM-Scheme_KEM> <game-consts>)))
-                  (kgenr (<pkg-consts-Scheme_KEM-kgenr> (<pkgconsts-Game_CCA_KEM-Scheme_KEM> <game-consts>)))
-                  (kencr (<pkg-consts-Scheme_KEM-kencr> (<pkgconsts-Game_CCA_KEM-Scheme_KEM> <game-consts>))))
+            (let ((pkeyl (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM> <game-consts>)))
+                  (skeyl (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-skeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM> <game-consts>)))
+                  (dkeyl (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-dkeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM> <game-consts>)))
+                  (kctl (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-kctl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM> <game-consts>)))
+                  (kgenr (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-kgenr> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM> <game-consts>)))
+                  (kencr (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-kencr> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM> <game-consts>))))
                  (<mk-oracle-return-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-KEM_DECAPS> (<mk-game-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>> <mk-pkg-state-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>
                                                                                                                                                                                                                                                                               (<game-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkgstate-Key> <game-state>)
                                                                                                                                                                                                                                                                               (<game-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkgstate-KEM> <game-state>)
@@ -1414,12 +1414,12 @@
 
 (define-fun <oracle-Game_CCA_KEM-Game_CCA_KEM-Key-Key-<$<!dkeyl!>$>-SET>
             ((<game-state> <GameState_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>)
-             (<game-consts> <GameConsts_Game_CCA_KEM>)
+             (<game-consts> <GameConsts_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>)
              (k_ Bits_dkeyl))
             <OracleReturn_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>_Key_<$<!dkeyl!>$>_SET>
             (let ((k (<pkg-state-Key-<$<!dkeyl!>$>-k> (<game-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkgstate-Key> <game-state>))))
-                 (let ((b (<pkg-consts-Key-b> (<pkgconsts-Game_CCA_KEM-Key> <game-consts>)))
-                       (dkeyl (<pkg-consts-Key-dkeyl> (<pkgconsts-Game_CCA_KEM-Key> <game-consts>))))
+                 (let ((b (<pkg-consts-Key-<$<!dkeyl!>$>-b> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Key> <game-consts>)))
+                       (dkeyl (<pkg-consts-Key-<$<!dkeyl!>$>-dkeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Key> <game-consts>))))
                       (ite (= k
                               (as mk-none
                                   (Maybe Bits_dkeyl)))
@@ -1463,11 +1463,11 @@
 
 (define-fun <oracle-Game_CCA_KEM-Game_CCA_KEM-Key-Key-<$<!dkeyl!>$>-GET>
             ((<game-state> <GameState_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>)
-             (<game-consts> <GameConsts_Game_CCA_KEM>))
+             (<game-consts> <GameConsts_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>))
             <OracleReturn_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>_Key_<$<!dkeyl!>$>_GET>
             (let ((k (<pkg-state-Key-<$<!dkeyl!>$>-k> (<game-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkgstate-Key> <game-state>))))
-                 (let ((b (<pkg-consts-Key-b> (<pkgconsts-Game_CCA_KEM-Key> <game-consts>)))
-                       (dkeyl (<pkg-consts-Key-dkeyl> (<pkgconsts-Game_CCA_KEM-Key> <game-consts>))))
+                 (let ((b (<pkg-consts-Key-<$<!dkeyl!>$>-b> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Key> <game-consts>)))
+                       (dkeyl (<pkg-consts-Key-<$<!dkeyl!>$>-dkeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Key> <game-consts>))))
                       (ite (not (= k
                                    (as mk-none
                                        (Maybe Bits_dkeyl))))
@@ -1497,15 +1497,15 @@
 
 (define-fun <oracle-Game_CCA_KEM-Game_CCA_KEM-KEM-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-KEMGEN>
             ((<game-state> <GameState_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>)
-             (<game-consts> <GameConsts_Game_CCA_KEM>))
+             (<game-consts> <GameConsts_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>))
             <OracleReturn_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>_KEM_<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>_KEMGEN>
             (let ((pk (<pkg-state-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-pk> (<game-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkgstate-KEM> <game-state>)))
                   (sk (<pkg-state-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-sk> (<game-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkgstate-KEM> <game-state>)))
                   (c (<pkg-state-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-c> (<game-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkgstate-KEM> <game-state>))))
-                 (let ((pkeyl (<pkg-consts-KEM-pkeyl> (<pkgconsts-Game_CCA_KEM-KEM> <game-consts>)))
-                       (skeyl (<pkg-consts-KEM-skeyl> (<pkgconsts-Game_CCA_KEM-KEM> <game-consts>)))
-                       (dkeyl (<pkg-consts-KEM-dkeyl> (<pkgconsts-Game_CCA_KEM-KEM> <game-consts>)))
-                       (kctl (<pkg-consts-KEM-kctl> (<pkgconsts-Game_CCA_KEM-KEM> <game-consts>))))
+                 (let ((pkeyl (<pkg-consts-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-pkeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-KEM> <game-consts>)))
+                       (skeyl (<pkg-consts-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-skeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-KEM> <game-consts>)))
+                       (dkeyl (<pkg-consts-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-dkeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-KEM> <game-consts>)))
+                       (kctl (<pkg-consts-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-kctl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-KEM> <game-consts>))))
                       (ite (= sk
                               (as mk-none
                                   (Maybe Bits_skeyl)))
@@ -1555,15 +1555,15 @@
 
 (define-fun <oracle-Game_CCA_KEM-Game_CCA_KEM-KEM-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-ENCAPS>
             ((<game-state> <GameState_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>)
-             (<game-consts> <GameConsts_Game_CCA_KEM>))
+             (<game-consts> <GameConsts_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>))
             <OracleReturn_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>_KEM_<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>_ENCAPS>
             (let ((pk (<pkg-state-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-pk> (<game-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkgstate-KEM> <game-state>)))
                   (sk (<pkg-state-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-sk> (<game-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkgstate-KEM> <game-state>)))
                   (c (<pkg-state-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-c> (<game-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkgstate-KEM> <game-state>))))
-                 (let ((pkeyl (<pkg-consts-KEM-pkeyl> (<pkgconsts-Game_CCA_KEM-KEM> <game-consts>)))
-                       (skeyl (<pkg-consts-KEM-skeyl> (<pkgconsts-Game_CCA_KEM-KEM> <game-consts>)))
-                       (dkeyl (<pkg-consts-KEM-dkeyl> (<pkgconsts-Game_CCA_KEM-KEM> <game-consts>)))
-                       (kctl (<pkg-consts-KEM-kctl> (<pkgconsts-Game_CCA_KEM-KEM> <game-consts>))))
+                 (let ((pkeyl (<pkg-consts-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-pkeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-KEM> <game-consts>)))
+                       (skeyl (<pkg-consts-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-skeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-KEM> <game-consts>)))
+                       (dkeyl (<pkg-consts-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-dkeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-KEM> <game-consts>)))
+                       (kctl (<pkg-consts-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-kctl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-KEM> <game-consts>))))
                       (ite (not (= pk
                                    (as mk-none
                                        (Maybe Bits_pkeyl))))
@@ -1652,16 +1652,16 @@
 
 (define-fun <oracle-Game_CCA_KEM-Game_CCA_KEM-KEM-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-DECAPS>
             ((<game-state> <GameState_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>)
-             (<game-consts> <GameConsts_Game_CCA_KEM>)
+             (<game-consts> <GameConsts_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>)
              (c_ Bits_kctl))
             <OracleReturn_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>_KEM_<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>_DECAPS>
             (let ((pk (<pkg-state-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-pk> (<game-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkgstate-KEM> <game-state>)))
                   (sk (<pkg-state-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-sk> (<game-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkgstate-KEM> <game-state>)))
                   (c (<pkg-state-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-c> (<game-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkgstate-KEM> <game-state>))))
-                 (let ((pkeyl (<pkg-consts-KEM-pkeyl> (<pkgconsts-Game_CCA_KEM-KEM> <game-consts>)))
-                       (skeyl (<pkg-consts-KEM-skeyl> (<pkgconsts-Game_CCA_KEM-KEM> <game-consts>)))
-                       (dkeyl (<pkg-consts-KEM-dkeyl> (<pkgconsts-Game_CCA_KEM-KEM> <game-consts>)))
-                       (kctl (<pkg-consts-KEM-kctl> (<pkgconsts-Game_CCA_KEM-KEM> <game-consts>))))
+                 (let ((pkeyl (<pkg-consts-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-pkeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-KEM> <game-consts>)))
+                       (skeyl (<pkg-consts-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-skeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-KEM> <game-consts>)))
+                       (dkeyl (<pkg-consts-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-dkeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-KEM> <game-consts>)))
+                       (kctl (<pkg-consts-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-kctl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-KEM> <game-consts>))))
                       (ite (not (= sk
                                    (as mk-none
                                        (Maybe Bits_skeyl))))
@@ -1735,14 +1735,14 @@
 
 (define-fun <oracle-Game_CCA_KEM-Game_CCA_KEM$side-Scheme_KEM-Scheme_KEM-<$<!dkeyl!><!kctl!><!kem_decaps!><!kem_encaps!><!kem_gen!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-KEM_GEN>
             ((<game-state> <GameState_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>)
-             (<game-consts> <GameConsts_Game_CCA_KEM>))
+             (<game-consts> <GameConsts_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>))
             <OracleReturn_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>_Scheme_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>_KEM_GEN>
-            (let ((pkeyl (<pkg-consts-Scheme_KEM-pkeyl> (<pkgconsts-Game_CCA_KEM-Scheme_KEM> <game-consts>)))
-                  (skeyl (<pkg-consts-Scheme_KEM-skeyl> (<pkgconsts-Game_CCA_KEM-Scheme_KEM> <game-consts>)))
-                  (dkeyl (<pkg-consts-Scheme_KEM-dkeyl> (<pkgconsts-Game_CCA_KEM-Scheme_KEM> <game-consts>)))
-                  (kctl (<pkg-consts-Scheme_KEM-kctl> (<pkgconsts-Game_CCA_KEM-Scheme_KEM> <game-consts>)))
-                  (kgenr (<pkg-consts-Scheme_KEM-kgenr> (<pkgconsts-Game_CCA_KEM-Scheme_KEM> <game-consts>)))
-                  (kencr (<pkg-consts-Scheme_KEM-kencr> (<pkgconsts-Game_CCA_KEM-Scheme_KEM> <game-consts>))))
+            (let ((pkeyl (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM> <game-consts>)))
+                  (skeyl (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-skeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM> <game-consts>)))
+                  (dkeyl (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-dkeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM> <game-consts>)))
+                  (kctl (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-kctl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM> <game-consts>)))
+                  (kgenr (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-kgenr> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM> <game-consts>)))
+                  (kencr (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-kencr> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM> <game-consts>))))
                  (let ((r (__sample-rand-Game_CCA_KEM$side-Bits_kgenr (sample-id "Scheme_KEM"
                                                                                  "KEM_GEN"
                                                                                  "kem_gen")
@@ -1764,15 +1764,15 @@
 
 (define-fun <oracle-Game_CCA_KEM-Game_CCA_KEM$side-Scheme_KEM-Scheme_KEM-<$<!dkeyl!><!kctl!><!kem_decaps!><!kem_encaps!><!kem_gen!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-KEM_ENCAPS>
             ((<game-state> <GameState_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>)
-             (<game-consts> <GameConsts_Game_CCA_KEM>)
+             (<game-consts> <GameConsts_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>)
              (pk Bits_pkeyl))
             <OracleReturn_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>_Scheme_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>_KEM_ENCAPS>
-            (let ((pkeyl (<pkg-consts-Scheme_KEM-pkeyl> (<pkgconsts-Game_CCA_KEM-Scheme_KEM> <game-consts>)))
-                  (skeyl (<pkg-consts-Scheme_KEM-skeyl> (<pkgconsts-Game_CCA_KEM-Scheme_KEM> <game-consts>)))
-                  (dkeyl (<pkg-consts-Scheme_KEM-dkeyl> (<pkgconsts-Game_CCA_KEM-Scheme_KEM> <game-consts>)))
-                  (kctl (<pkg-consts-Scheme_KEM-kctl> (<pkgconsts-Game_CCA_KEM-Scheme_KEM> <game-consts>)))
-                  (kgenr (<pkg-consts-Scheme_KEM-kgenr> (<pkgconsts-Game_CCA_KEM-Scheme_KEM> <game-consts>)))
-                  (kencr (<pkg-consts-Scheme_KEM-kencr> (<pkgconsts-Game_CCA_KEM-Scheme_KEM> <game-consts>))))
+            (let ((pkeyl (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM> <game-consts>)))
+                  (skeyl (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-skeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM> <game-consts>)))
+                  (dkeyl (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-dkeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM> <game-consts>)))
+                  (kctl (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-kctl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM> <game-consts>)))
+                  (kgenr (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-kgenr> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM> <game-consts>)))
+                  (kencr (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-kencr> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM> <game-consts>))))
                  (let ((r (__sample-rand-Game_CCA_KEM$side-Bits_kencr (sample-id "Scheme_KEM"
                                                                                  "KEM_ENCAPS"
                                                                                  "kem_encaps")
@@ -1799,16 +1799,16 @@
 
 (define-fun <oracle-Game_CCA_KEM-Game_CCA_KEM$side-Scheme_KEM-Scheme_KEM-<$<!dkeyl!><!kctl!><!kem_decaps!><!kem_encaps!><!kem_gen!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-KEM_DECAPS>
             ((<game-state> <GameState_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>)
-             (<game-consts> <GameConsts_Game_CCA_KEM>)
+             (<game-consts> <GameConsts_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>)
              (sk Bits_skeyl)
              (c Bits_kctl))
             <OracleReturn_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>_Scheme_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>_KEM_DECAPS>
-            (let ((pkeyl (<pkg-consts-Scheme_KEM-pkeyl> (<pkgconsts-Game_CCA_KEM-Scheme_KEM> <game-consts>)))
-                  (skeyl (<pkg-consts-Scheme_KEM-skeyl> (<pkgconsts-Game_CCA_KEM-Scheme_KEM> <game-consts>)))
-                  (dkeyl (<pkg-consts-Scheme_KEM-dkeyl> (<pkgconsts-Game_CCA_KEM-Scheme_KEM> <game-consts>)))
-                  (kctl (<pkg-consts-Scheme_KEM-kctl> (<pkgconsts-Game_CCA_KEM-Scheme_KEM> <game-consts>)))
-                  (kgenr (<pkg-consts-Scheme_KEM-kgenr> (<pkgconsts-Game_CCA_KEM-Scheme_KEM> <game-consts>)))
-                  (kencr (<pkg-consts-Scheme_KEM-kencr> (<pkgconsts-Game_CCA_KEM-Scheme_KEM> <game-consts>))))
+            (let ((pkeyl (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM> <game-consts>)))
+                  (skeyl (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-skeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM> <game-consts>)))
+                  (dkeyl (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-dkeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM> <game-consts>)))
+                  (kctl (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-kctl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM> <game-consts>)))
+                  (kgenr (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-kgenr> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM> <game-consts>)))
+                  (kencr (<pkg-consts-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-kencr> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM> <game-consts>))))
                  (<mk-oracle-return-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-KEM_DECAPS> (<mk-game-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>> <mk-pkg-state-Scheme_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>
                                                                                                                                                                                                                                                                               (<game-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkgstate-Key> <game-state>)
                                                                                                                                                                                                                                                                               (<game-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkgstate-KEM> <game-state>)
@@ -1820,12 +1820,12 @@
 
 (define-fun <oracle-Game_CCA_KEM-Game_CCA_KEM$side-Key-Key-<$<!dkeyl!>$>-SET>
             ((<game-state> <GameState_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>)
-             (<game-consts> <GameConsts_Game_CCA_KEM>)
+             (<game-consts> <GameConsts_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>)
              (k_ Bits_dkeyl))
             <OracleReturn_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>_Key_<$<!dkeyl!>$>_SET>
             (let ((k (<pkg-state-Key-<$<!dkeyl!>$>-k> (<game-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkgstate-Key> <game-state>))))
-                 (let ((b (<pkg-consts-Key-b> (<pkgconsts-Game_CCA_KEM-Key> <game-consts>)))
-                       (dkeyl (<pkg-consts-Key-dkeyl> (<pkgconsts-Game_CCA_KEM-Key> <game-consts>))))
+                 (let ((b (<pkg-consts-Key-<$<!dkeyl!>$>-b> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Key> <game-consts>)))
+                       (dkeyl (<pkg-consts-Key-<$<!dkeyl!>$>-dkeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Key> <game-consts>))))
                       (ite (= k
                               (as mk-none
                                   (Maybe Bits_dkeyl)))
@@ -1869,11 +1869,11 @@
 
 (define-fun <oracle-Game_CCA_KEM-Game_CCA_KEM$side-Key-Key-<$<!dkeyl!>$>-GET>
             ((<game-state> <GameState_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>)
-             (<game-consts> <GameConsts_Game_CCA_KEM>))
+             (<game-consts> <GameConsts_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>))
             <OracleReturn_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>_Key_<$<!dkeyl!>$>_GET>
             (let ((k (<pkg-state-Key-<$<!dkeyl!>$>-k> (<game-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkgstate-Key> <game-state>))))
-                 (let ((b (<pkg-consts-Key-b> (<pkgconsts-Game_CCA_KEM-Key> <game-consts>)))
-                       (dkeyl (<pkg-consts-Key-dkeyl> (<pkgconsts-Game_CCA_KEM-Key> <game-consts>))))
+                 (let ((b (<pkg-consts-Key-<$<!dkeyl!>$>-b> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Key> <game-consts>)))
+                       (dkeyl (<pkg-consts-Key-<$<!dkeyl!>$>-dkeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-Key> <game-consts>))))
                       (ite (not (= k
                                    (as mk-none
                                        (Maybe Bits_dkeyl))))
@@ -1903,15 +1903,15 @@
 
 (define-fun <oracle-Game_CCA_KEM-Game_CCA_KEM$side-KEM-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-KEMGEN>
             ((<game-state> <GameState_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>)
-             (<game-consts> <GameConsts_Game_CCA_KEM>))
+             (<game-consts> <GameConsts_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>))
             <OracleReturn_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>_KEM_<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>_KEMGEN>
             (let ((pk (<pkg-state-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-pk> (<game-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkgstate-KEM> <game-state>)))
                   (sk (<pkg-state-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-sk> (<game-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkgstate-KEM> <game-state>)))
                   (c (<pkg-state-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-c> (<game-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkgstate-KEM> <game-state>))))
-                 (let ((pkeyl (<pkg-consts-KEM-pkeyl> (<pkgconsts-Game_CCA_KEM-KEM> <game-consts>)))
-                       (skeyl (<pkg-consts-KEM-skeyl> (<pkgconsts-Game_CCA_KEM-KEM> <game-consts>)))
-                       (dkeyl (<pkg-consts-KEM-dkeyl> (<pkgconsts-Game_CCA_KEM-KEM> <game-consts>)))
-                       (kctl (<pkg-consts-KEM-kctl> (<pkgconsts-Game_CCA_KEM-KEM> <game-consts>))))
+                 (let ((pkeyl (<pkg-consts-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-pkeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-KEM> <game-consts>)))
+                       (skeyl (<pkg-consts-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-skeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-KEM> <game-consts>)))
+                       (dkeyl (<pkg-consts-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-dkeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-KEM> <game-consts>)))
+                       (kctl (<pkg-consts-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-kctl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-KEM> <game-consts>))))
                       (ite (= sk
                               (as mk-none
                                   (Maybe Bits_skeyl)))
@@ -1961,15 +1961,15 @@
 
 (define-fun <oracle-Game_CCA_KEM-Game_CCA_KEM$side-KEM-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-ENCAPS>
             ((<game-state> <GameState_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>)
-             (<game-consts> <GameConsts_Game_CCA_KEM>))
+             (<game-consts> <GameConsts_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>))
             <OracleReturn_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>_KEM_<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>_ENCAPS>
             (let ((pk (<pkg-state-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-pk> (<game-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkgstate-KEM> <game-state>)))
                   (sk (<pkg-state-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-sk> (<game-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkgstate-KEM> <game-state>)))
                   (c (<pkg-state-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-c> (<game-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkgstate-KEM> <game-state>))))
-                 (let ((pkeyl (<pkg-consts-KEM-pkeyl> (<pkgconsts-Game_CCA_KEM-KEM> <game-consts>)))
-                       (skeyl (<pkg-consts-KEM-skeyl> (<pkgconsts-Game_CCA_KEM-KEM> <game-consts>)))
-                       (dkeyl (<pkg-consts-KEM-dkeyl> (<pkgconsts-Game_CCA_KEM-KEM> <game-consts>)))
-                       (kctl (<pkg-consts-KEM-kctl> (<pkgconsts-Game_CCA_KEM-KEM> <game-consts>))))
+                 (let ((pkeyl (<pkg-consts-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-pkeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-KEM> <game-consts>)))
+                       (skeyl (<pkg-consts-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-skeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-KEM> <game-consts>)))
+                       (dkeyl (<pkg-consts-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-dkeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-KEM> <game-consts>)))
+                       (kctl (<pkg-consts-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-kctl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-KEM> <game-consts>))))
                       (ite (not (= pk
                                    (as mk-none
                                        (Maybe Bits_pkeyl))))
@@ -2058,16 +2058,16 @@
 
 (define-fun <oracle-Game_CCA_KEM-Game_CCA_KEM$side-KEM-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-DECAPS>
             ((<game-state> <GameState_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>)
-             (<game-consts> <GameConsts_Game_CCA_KEM>)
+             (<game-consts> <GameConsts_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>)
              (c_ Bits_kctl))
             <OracleReturn_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>_KEM_<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>_DECAPS>
             (let ((pk (<pkg-state-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-pk> (<game-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkgstate-KEM> <game-state>)))
                   (sk (<pkg-state-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-sk> (<game-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkgstate-KEM> <game-state>)))
                   (c (<pkg-state-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-c> (<game-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-pkgstate-KEM> <game-state>))))
-                 (let ((pkeyl (<pkg-consts-KEM-pkeyl> (<pkgconsts-Game_CCA_KEM-KEM> <game-consts>)))
-                       (skeyl (<pkg-consts-KEM-skeyl> (<pkgconsts-Game_CCA_KEM-KEM> <game-consts>)))
-                       (dkeyl (<pkg-consts-KEM-dkeyl> (<pkgconsts-Game_CCA_KEM-KEM> <game-consts>)))
-                       (kctl (<pkg-consts-KEM-kctl> (<pkgconsts-Game_CCA_KEM-KEM> <game-consts>))))
+                 (let ((pkeyl (<pkg-consts-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-pkeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-KEM> <game-consts>)))
+                       (skeyl (<pkg-consts-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-skeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-KEM> <game-consts>)))
+                       (dkeyl (<pkg-consts-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-dkeyl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-KEM> <game-consts>)))
+                       (kctl (<pkg-consts-KEM-<$<!dkeyl!><!kctl!><!pkeyl!><!skeyl!>$>-kctl> (<pkgconsts-Game_CCA_KEM-<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>-KEM> <game-consts>))))
                       (ite (not (= sk
                                    (as mk-none
                                        (Maybe Bits_skeyl))))
@@ -2150,12 +2150,12 @@
 
 (define-fun <<game-consts-Game_CCA_KEM>>
             ()
-            <GameConsts_Game_CCA_KEM>
+            <GameConsts_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>
             (<gameconsts-Game_CCA_KEM$Invariant-Game_CCA_KEM> <<theorem-consts>>))
 
 (define-fun <<game-consts-Game_CCA_KEM$side>>
             ()
-            <GameConsts_Game_CCA_KEM>
+            <GameConsts_Game_CCA_KEM_<$<!dkeyl!><!kctl!><!kencr!><!kgenr!><!pkeyl!><!skeyl!>$>>
             (<gameconsts-Game_CCA_KEM$Invariant-Game_CCA_KEM$side> <<theorem-consts>>))
 
 (declare-const <arg-Game_CCA_KEM-DECAPS-c_>

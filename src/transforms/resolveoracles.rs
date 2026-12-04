@@ -194,6 +194,7 @@ package Ctr {
             name: "G".to_string(),
             consts: vec![],
             invariants: vec![],
+            type_params: vec![],
             file_name: pkg.file_name.clone(),
             file_contents: pkg.file_contents.clone(),
         }

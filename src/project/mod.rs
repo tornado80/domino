@@ -392,9 +392,14 @@ pub trait Project {
             let (transformed, _) = crate::transforms::resolveoracles::Transformation(&transformed)
                 .transform()
                 .unwrap();
+            crate::writers::tex::writer::tex_write_composition_graph_file(
+                backend,
+                &transformed,
+                name,
+                path.as_path(),
+            )?;
             for lossy in [true, false] {
                 crate::writers::tex::writer::tex_write_composition(
-                    backend,
                     lossy,
                     &transformed,
                     name,

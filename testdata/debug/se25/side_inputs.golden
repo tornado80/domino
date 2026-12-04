@@ -1060,8 +1060,8 @@
                               (sample-oracle-name String)
                               (sample-name String))))
 
-(declare-datatype <PackageConsts_P>
-                  ((<mk-pkg-consts-P> (<pkg-consts-P-n> Int))))
+(declare-datatype <PackageConsts_P_<$<!n!>$>>
+                  ((<mk-pkg-consts-P-<$<!n!>$>> (<pkg-consts-P-<$<!n!>$>-n> Int))))
 
 (declare-datatype <PackageState_P_<$<!n!>$>>
                   ((<mk-pkg-state-P-<$<!n!>$>> (<pkg-state-P-<$<!n!>$>-k> Int))))
@@ -1069,29 +1069,29 @@
 (declare-datatype <TheoremConsts_T>
                   ((<mk-theorem-consts-T> (<theorem-consts-T-n> Int))))
 
-(declare-datatype <GameConsts_S>
-                  ((<mk-game-consts-S> (<game-consts-S-n> Int))))
+(declare-datatype <GameConsts_S_<$<!n!>$>>
+                  ((<mk-game-consts-S-<$<!n!>$>> (<game-consts-S-<$<!n!>$>-n> Int))))
 
 (declare-datatype <GameState_S_<$<!n!>$>>
                   ((<mk-game-S-<$<!n!>$>> (<game-S-<$<!n!>$>-pkgstate-p> <PackageState_P_<$<!n!>$>>))))
 
 (define-fun <gameconsts-T-S>
             ((<theorem-consts> <TheoremConsts_T>))
-            <GameConsts_S>
+            <GameConsts_S_<$<!n!>$>>
             (let ((n (<theorem-consts-T-n> <theorem-consts>)))
-                 (<mk-game-consts-S> n)))
+                 (<mk-game-consts-S-<$<!n!>$>> n)))
 
 (define-fun <gameconsts-T-S$side>
             ((<theorem-consts> <TheoremConsts_T>))
-            <GameConsts_S>
+            <GameConsts_S_<$<!n!>$>>
             (let ((n (<theorem-consts-T-n> <theorem-consts>)))
-                 (<mk-game-consts-S> n)))
+                 (<mk-game-consts-S-<$<!n!>$>> n)))
 
-(define-fun <pkgconsts-S-p>
-            ((<game-consts> <GameConsts_S>))
-            <PackageConsts_P>
-            (let ((n (<game-consts-S-n> <game-consts>)))
-                 (<mk-pkg-consts-P> n)))
+(define-fun <pkgconsts-S-<$<!n!>$>-p>
+            ((<game-consts> <GameConsts_S_<$<!n!>$>>))
+            <PackageConsts_P_<$<!n!>$>>
+            (let ((n (<game-consts-S-<$<!n!>$>-n> <game-consts>)))
+                 (<mk-pkg-consts-P-<$<!n!>$>> n)))
 
 (declare-datatype <OracleReturn_S_<$<!n!>$>_P_<$<!n!>$>_O>
                   ((<mk-oracle-return-S-<$<!n!>$>-P-<$<!n!>$>-O> (<oracle-return-S-<$<!n!>$>-P-<$<!n!>$>-O-game-state> <GameState_S_<$<!n!>$>>)
@@ -1108,12 +1108,12 @@
 
 (define-fun <<game-consts-S>>
             ()
-            <GameConsts_S>
+            <GameConsts_S_<$<!n!>$>>
             (<gameconsts-T-S> <<theorem-consts>>))
 
 (define-fun <<game-consts-S$side>>
             ()
-            <GameConsts_S>
+            <GameConsts_S_<$<!n!>$>>
             (<gameconsts-T-S$side> <<theorem-consts>>))
 
 (declare-const <arg-S-O-x>
@@ -1180,7 +1180,7 @@
             Bool
             (let ((pkg (<game-S-<$<!n!>$>-pkgstate-p> game)))
                  (let ((pkg.k (<pkg-state-P-<$<!n!>$>-k> pkg))
-                       (pkg.n (<pkg-consts-P-n> (<pkgconsts-S-p> <<game-consts-S>>))))
+                       (pkg.n (<pkg-consts-P-<$<!n!>$>-n> (<pkgconsts-S-<$<!n!>$>-p> <<game-consts-S>>))))
                       (>= pkg.k
                           0))))
 
@@ -1188,9 +1188,9 @@
             ((game <GameState_S_<$<!n!>$>>))
             Bool
             (let ((game.p (<game-S-<$<!n!>$>-pkgstate-p> game))
-                  (game.n (<game-consts-S-n> <<game-consts-S>>)))
+                  (game.n (<game-consts-S-<$<!n!>$>-n> <<game-consts-S>>)))
                  (let ((game.p.k (<pkg-state-P-<$<!n!>$>-k> game.p))
-                       (game.p.n (<pkg-consts-P-n> (<pkgconsts-S-p> <<game-consts-S>>))))
+                       (game.p.n (<pkg-consts-P-<$<!n!>$>-n> (<pkgconsts-S-<$<!n!>$>-p> <<game-consts-S>>))))
                       (>= game.p.k
                           0))))
 
@@ -1199,7 +1199,7 @@
             Bool
             (let ((pkg (<game-S-<$<!n!>$>-pkgstate-p> game)))
                  (let ((pkg.k (<pkg-state-P-<$<!n!>$>-k> pkg))
-                       (pkg.n (<pkg-consts-P-n> (<pkgconsts-S-p> <<game-consts-S$side>>))))
+                       (pkg.n (<pkg-consts-P-<$<!n!>$>-n> (<pkgconsts-S-<$<!n!>$>-p> <<game-consts-S$side>>))))
                       (>= pkg.k
                           0))))
 
@@ -1207,9 +1207,9 @@
             ((game <GameState_S_<$<!n!>$>>))
             Bool
             (let ((game.p (<game-S-<$<!n!>$>-pkgstate-p> game))
-                  (game.n (<game-consts-S-n> <<game-consts-S$side>>)))
+                  (game.n (<game-consts-S-<$<!n!>$>-n> <<game-consts-S$side>>)))
                  (let ((game.p.k (<pkg-state-P-<$<!n!>$>-k> game.p))
-                       (game.p.n (<pkg-consts-P-n> (<pkgconsts-S-p> <<game-consts-S$side>>))))
+                       (game.p.n (<pkg-consts-P-<$<!n!>$>-n> (<pkgconsts-S-<$<!n!>$>-p> <<game-consts-S$side>>))))
                       (>= game.p.k
                           0))))
 
@@ -1315,4 +1315,4 @@
 (assert (game-invariant!main!S! <<game-state-S-old>>))
 
 
-Fingerprint { hex: "8a68badee5110a98ba84eef8ba8d46a8", parts: {"claims": "4acc962e38e1d0c96bf971ea093929cf", "code": "f3aeb19cdbe063d9120fdc643124984d", "constants": "cfb55a0ae50fc28a3be42fe666df8c21", "invariants": "83d31bffb7462d46fae3d90d9094043c", "randomness": "6c62272e07bb014262b821756295c58d"} }
+Fingerprint { hex: "4c8d73068ef8c110ddab0cc1920f5cdc", parts: {"claims": "4acc962e38e1d0c96bf971ea093929cf", "code": "f3aeb19cdbe063d9120fdc643124984d", "constants": "cfb55a0ae50fc28a3be42fe666df8c21", "invariants": "a874470f30756322b60eb788e7a24260", "randomness": "6c62272e07bb014262b821756295c58d"} }
