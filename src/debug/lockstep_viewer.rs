@@ -24,10 +24,12 @@ use std::collections::BTreeMap;
 use serde_derive::Serialize;
 
 use crate::debug::driver::ClaimInfo;
+use crate::debug::invariant_marks::{InvariantSource, InvariantView};
 use crate::debug::lockstep::{ChildOutcome, LockstepOutcome, PairRecord};
-use crate::debug::lockstep_run::{ClaimCounts, VerdictCounts};
+use crate::debug::lockstep_run::{ClaimCounts, LockstepMeta, VerdictCounts};
+use crate::debug::panes::{INVARIANTS_JS, PANES_CSS, PANES_JS};
 use crate::debug::report::{
-    EFFECT_JS, GRID_CSS, LISTING_JS, VERDICTS_CSS, VERDICTS_JS, VIEWER_CSS,
+    EFFECT_JS, LISTING_CSS, LISTING_JS, VERDICTS_CSS, VERDICTS_JS, VIEWER_CSS,
 };
 
 /// What the Domino verdicts say about everything below one stuck point: how
@@ -129,23 +131,54 @@ pub fn stuck_rollups(outcome: &LockstepOutcome, claims: &[ClaimInfo]) -> Vec<Stu
         .collect()
 }
 
-/// The page for `trace_json` (the `trace.json` text) and `rollups`. `live` is
-/// true while the run is in progress: the page then reloads itself every two
-/// seconds.
-pub fn render_html(trace_json: &str, rollups: &[StuckRollup], live: bool) -> String {
+/// The tree marks and the *Invariants* tab of a lockstep or one-sided run: one entry for each
+/// joint path, by its id `J<n>`.
+pub fn invariant_view(outcome: &LockstepOutcome, meta: &LockstepMeta) -> InvariantView {
+    let source = if meta.one_sided {
+        InvariantSource::OneSided {
+            owner: &meta.subject,
+        }
+    } else {
+        InvariantSource::Hop {
+            goals: &meta.goals.claims,
+        }
+    };
+    InvariantView::of(
+        outcome
+            .pairs
+            .iter()
+            .map(|p| (p.id.as_str(), p.claims.as_slice())),
+        source,
+    )
+}
+
+/// The page for `trace_json` (the `trace.json` text), `rollups` and `invariants` (the tree
+/// marks and the *Invariants* tab). `live` is true while the run is in progress: the page then
+/// reloads itself every two seconds.
+pub fn render_html(
+    trace_json: &str,
+    rollups: &[StuckRollup],
+    invariants: &InvariantView,
+    live: bool,
+) -> String {
     let rollups_json = serde_json::to_string(rollups).unwrap_or_else(|_| "[]".to_string());
+    let invariants_json = serde_json::to_string(invariants).unwrap_or_else(|_| "{}".to_string());
     // Every `<` in valid JSON is inside a string literal, so escaping it keeps
     // the JSON identical while making a `</script>` breakout impossible.
     let escape = |json: &str| json.replace('<', "\\u003c");
     TEMPLATE
         .replace("__REFRESH__", if live { REFRESH_TAG } else { "" })
         .replace("__VIEWER_CSS__", VIEWER_CSS)
-        .replace("__GRID_CSS__", GRID_CSS)
+        .replace("__PANES_CSS__", PANES_CSS)
+        .replace("__LISTING_CSS__", LISTING_CSS)
+        .replace("__PANES_JS__", PANES_JS)
+        .replace("__INVARIANTS_JS__", INVARIANTS_JS)
         .replace("__EFFECT_JS__", EFFECT_JS)
         .replace("__LISTING_JS__", LISTING_JS)
         .replace("__VERDICTS_JS__", VERDICTS_JS)
         .replace("__VERDICTS_CSS__", VERDICTS_CSS)
         .replace("__ROLLUPS_JSON__", &escape(&rollups_json))
+        .replace("__INVARIANTS_JSON__", &escape(&invariants_json))
         .replace("__TRACE_JSON__", &escape(trace_json))
 }
 
@@ -396,8 +429,8 @@ mod tests {
 
     #[test]
     fn only_a_page_in_progress_refreshes_itself() {
-        let live = render_html("{}", &[], true);
-        let done = render_html("{}", &[], false);
+        let live = render_html("{}", &[], &InvariantView::default(), true);
+        let done = render_html("{}", &[], &InvariantView::default(), false);
         assert!(live.contains(REFRESH_TAG));
         assert!(
             !done.contains("<meta http-equiv"),
@@ -408,30 +441,44 @@ mod tests {
 
     #[test]
     fn the_embedded_json_cannot_close_its_script_block() {
-        let page = render_html(r#"{"line":"</script><b>"}"#, &[], false);
+        let page = render_html(
+            r#"{"line":"</script><b>"}"#,
+            &[],
+            &InvariantView::default(),
+            false,
+        );
         assert!(!page.contains("</script><b>"));
         assert!(page.contains("\\u003c/script>"));
     }
 
     #[test]
-    fn the_grid_and_the_persistent_listings_are_spliced_from_report() {
-        let page = render_html("{}", &[], false);
-        assert!(page.contains(GRID_CSS));
-        assert!(page.contains(LISTING_JS));
-        assert!(!page.contains("__GRID_CSS__") && !page.contains("__LISTING_JS__"));
-        for id in ["cell-tree", "cell-detail", "cell-left", "cell-right"] {
+    fn the_pane_manager_and_the_persistent_listings_are_spliced_from_the_shared_code() {
+        let page = render_html("{}", &[], &InvariantView::default(), false);
+        for shared in [PANES_CSS, PANES_JS, INVARIANTS_JS, LISTING_CSS, LISTING_JS] {
+            assert!(page.contains(shared));
+        }
+        assert!(!page.contains("__PANES_CSS__") && !page.contains("__INVARIANTS_JSON__"));
+        for id in [
+            "cell-tree",
+            "cell-left",
+            "cell-right",
+            "cell-detail",
+            "cell-invariants",
+            "cell-overview",
+        ] {
             assert!(
                 page.contains(&format!("id=\"{id}\"")),
-                "the grid has the cell {id}"
+                "the page has the pane {id}"
             );
         }
+        assert!(page.contains("Panes.init("));
     }
 
     #[test]
     fn the_viewer_keeps_no_private_copy_of_the_listing_code() {
         assert!(!TEMPLATE.contains("function makeListing"));
         assert!(!TEMPLATE.contains("function paintListing"));
-        assert!(!TEMPLATE.contains("function initGrid"));
+        assert!(!TEMPLATE.contains("function initGrid") && !TEMPLATE.contains("splitter"));
     }
 
     /// Story EC 94: the header counts claims in one button; the details are in the Run summary.
@@ -454,8 +501,18 @@ mod tests {
 
     #[test]
     fn rendering_is_a_pure_function_of_its_inputs() {
-        let a = render_html("{}", &stuck_rollups(&outcome(), &claims()), false);
-        let b = render_html("{}", &stuck_rollups(&outcome(), &claims()), false);
+        let a = render_html(
+            "{}",
+            &stuck_rollups(&outcome(), &claims()),
+            &InvariantView::default(),
+            false,
+        );
+        let b = render_html(
+            "{}",
+            &stuck_rollups(&outcome(), &claims()),
+            &InvariantView::default(),
+            false,
+        );
         assert_eq!(a, b);
     }
 }

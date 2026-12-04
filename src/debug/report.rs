@@ -17,8 +17,12 @@
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-use crate::debug::driver::{self, DebugRun, StepView, StopReason, TerminalView, Verdict};
+use crate::debug::driver::{
+    self, ClaimVerdict, DebugRun, StepView, StopReason, TerminalView, Verdict,
+};
+use crate::debug::invariant_marks::{InvariantSource, InvariantView};
 use crate::debug::layout::Layout;
+use crate::debug::panes::{INVARIANTS_JS, PANES_CSS, PANES_JS};
 
 /// The spelling of `run`'s artifact names: prefixed with its strategy, so that both Domino
 /// strategies can write into one directory (story 19 §4.6).
@@ -63,7 +67,9 @@ pub fn flush(run: &DebugRun, out_dir: &Path) -> std::io::Result<()> {
 pub fn write_html(run: &DebugRun, out_dir: &Path) -> std::io::Result<PathBuf> {
     let path = out_dir.join(layout_of(run).viewer());
     let json = serde_json::to_string(run).map_err(std::io::Error::other)?;
-    std::fs::write(&path, render_html(&json))?;
+    let invariants = invariant_view(run);
+    let invariants = serde_json::to_string(&invariants).map_err(std::io::Error::other)?;
+    std::fs::write(&path, render_html(&json, &invariants))?;
     Ok(path)
 }
 
@@ -456,20 +462,45 @@ fn write_pair_block(s: &mut String, heading: &str, entries: &[(String, String, O
     }
 }
 
-/// Splice the trace JSON into the static template.
-fn render_html(trace_json: &str) -> String {
+/// The tree marks and the *Invariants* tab of `run`: one entry for each right path.
+fn invariant_view(run: &DebugRun) -> InvariantView {
+    let single: Vec<(String, Vec<ClaimVerdict>)> = run
+        .left_paths
+        .iter()
+        .flat_map(|lp| &lp.right_paths)
+        .map(|rp| {
+            let claims = if rp.claims.is_empty() {
+                vec![ClaimVerdict::of(&run.claim, rp.verdict.clone())]
+            } else {
+                rp.claims.clone()
+            };
+            (rp.id.clone(), claims)
+        })
+        .collect();
+    InvariantView::of(
+        single.iter().map(|(id, c)| (id.as_str(), c.as_slice())),
+        InvariantSource::Hop { goals: &run.checks },
+    )
+}
+
+/// Splice the trace JSON and the invariant view JSON into the static template.
+fn render_html(trace_json: &str, invariants_json: &str) -> String {
     // Every `<` in valid JSON is inside a string literal, so replacing it with
     // the equivalent `<` escape keeps the JSON semantically identical while
     // making a `</script>` breakout impossible.
-    let safe = trace_json.replace('<', "\\u003c");
+    let escape = |json: &str| json.replace('<', "\\u003c");
     TEMPLATE
         .replace("__VIEWER_CSS__", VIEWER_CSS)
-        .replace("__GRID_CSS__", GRID_CSS)
+        .replace("__PANES_CSS__", PANES_CSS)
+        .replace("__LISTING_CSS__", LISTING_CSS)
+        .replace("__PANES_JS__", PANES_JS)
+        .replace("__INVARIANTS_JS__", INVARIANTS_JS)
         .replace("__EFFECT_JS__", EFFECT_JS)
         .replace("__LISTING_JS__", LISTING_JS)
         .replace("__VERDICTS_JS__", VERDICTS_JS)
         .replace("__VERDICTS_CSS__", VERDICTS_CSS)
-        .replace("__TRACE_JSON__", &safe)
+        .replace("__INVARIANTS_JSON__", &escape(invariants_json))
+        .replace("__TRACE_JSON__", &escape(trace_json))
 }
 
 const TEMPLATE: &str = r##"<!doctype html>
@@ -480,7 +511,8 @@ const TEMPLATE: &str = r##"<!doctype html>
 <title>domino debug — execution tree</title>
 <style>
 __VIEWER_CSS__
-__GRID_CSS__
+__PANES_CSS__
+__LISTING_CSS__
 __VERDICTS_CSS__
 .lp-head:focus, .rp:focus { outline: 1px dotted var(--accent); outline-offset: -1px; }
 </style>
@@ -489,10 +521,8 @@ __VERDICTS_CSS__
 <header>
   <h1 id="h-title"></h1>
   <div class="sub" id="h-sub"></div>
-  <div class="chips" id="h-opts"></div>
-  <div class="chips" id="h-summary"></div>
 </header>
-<main class="grid" id="grid">
+<main id="panes">
   <div class="cell" id="cell-tree">
     <div id="filter">
       <input type="text" id="q" placeholder="filter by path id or source text…" autocomplete="off">
@@ -504,17 +534,22 @@ __VERDICTS_CSS__
     </div>
     <div id="tree"></div>
   </div>
-  <div class="cell" id="cell-detail"><div class="empty">Select a path in the tree.</div></div>
   <div class="cell lcell" id="cell-left"></div>
   <div class="cell lcell" id="cell-right"></div>
-  <div class="splitter col" aria-label="column splitter"></div>
-  <div class="splitter row" aria-label="row splitter"></div>
+  <div class="cell" id="cell-detail"><div class="empty">Select a path in the tree.</div></div>
+  <div class="cell" id="cell-invariants"></div>
+  <div class="cell" id="cell-overview">
+    <div class="chips" id="h-summary"></div>
+    <div class="chips" id="h-opts"></div>
+  </div>
 </main>
 
 <script type="application/json" id="trace">__TRACE_JSON__</script>
+<script type="application/json" id="invariants">__INVARIANTS_JSON__</script>
 <script>
 "use strict";
 const T = JSON.parse(document.getElementById("trace").textContent);
+const INV = JSON.parse(document.getElementById("invariants").textContent);
 
 const el = (tag, cls, txt) => {
   const n = document.createElement(tag);
@@ -529,6 +564,7 @@ const badgeText = k => ({ "verified":"verified", "unreachable":"unreachable",
   "goal-fails":"GOAL FAILS", "inconclusive":"inconclusive", "pruned":"pruned (unsat)" }[k] || k);
 
 __VERDICTS_JS__
+__INVARIANTS_JS__
 // "left aborts at L27, and this claim assumes no-abort" for an unreachable verdict.
 const reasonText = v => {
   if (!v || v.kind !== "unreachable" || !v.reason) return "";
@@ -639,9 +675,12 @@ const rpRow = (lp, rp) => {
   row.appendChild(el("span", "twist", ""));
   row.appendChild(el("span", "pid", "#" + rp.id));
   row.appendChild(chainSpan(rp.steps, rp.terminal, rp.pruned));
-  const failed = rp.pruned ? [] : failingChecks(rp.claims || []);
+  // The core claims that fail; the invariant checks are in the mark (ADR 0030 point 4).
+  const failed = rp.pruned ? [] : (rp.claims || []).filter(c => isFailing(c.verdict)).map(c => c.claim);
   const bt = rp.pruned ? `pruned at L${rp.terminal.label} (unsat)` : badgeText(k);
   row.appendChild(el("span", "badge " + badgeClass(k), bt + (failed.length ? ` [${failed.join(", ")}]` : "")));
+  const mark = rp.pruned ? null : invMark(rp.id, () => showInvariants(rp.id));
+  if (mark) row.appendChild(mark);
   row.onclick = () => select(row, row, lp, rp);
   return row;
 };
@@ -1053,6 +1092,7 @@ function renderDetail(lp, rp) {
 // ---- the listings: built once, repainted per selection (story 20) ---------
 
 __LISTING_JS__
+__PANES_JS__
 const listings = {
   left: makeListing(document.getElementById("cell-left"), `left · ${T.left_game} · ${T.oracle}`, T.left_listing || "", legend(), T.left_folded),
   right: makeListing(document.getElementById("cell-right"), `right · ${T.right_game} · ${T.oracle}`, T.right_listing || "", legend(), T.right_folded),
@@ -1121,8 +1161,8 @@ function applyFilter() {
 applyFilter();
 
 // ---- location.hash (story 20) ---------------------------------------------
-// `p` the selected row's path id, `gc` / `gr` the splitter fractions, `ls` /
-// `rs` the listing scroll offsets.
+// `p` the selected row's path id, `ls` / `rs` the listing scroll offsets. The layout is
+// the pane manager's, not the hash's.
 function parseHash() {
   const out = {};
   location.hash.replace(/^#/, "").split("&").forEach(kv => {
@@ -1174,12 +1214,33 @@ tree.addEventListener("keydown", e => {
   next.click();
 });
 
-// ---- the grid splitters and the restore from the hash -------------------------
+// ---- the panes (ADR 0030 point 1) and the restore from the hash ------------------
+const byId = id => document.getElementById(id);
+Panes.init(byId("panes"), {
+  key: "sequential",
+  main: [{ id: "tree", title: "tree", el: byId("cell-tree") },
+    { id: "left", title: `left · ${T.left_game}`, el: byId("cell-left"), canClose: true },
+    { id: "right", title: `right · ${T.right_game}`, el: byId("cell-right"), canClose: true }],
+  dock: [{ id: "detail", title: "Detail", el: detail },
+    { id: "invariants", title: "Invariants", el: byId("cell-invariants") },
+    { id: "overview", title: "Overview", el: byId("cell-overview") }],
+});
+// A click on a failing path in the Invariants tab selects that path in the tree.
+function pickPath(pid) {
+  const row = [...tree.querySelectorAll(".rp")].find(r => String(r._pid) === pid);
+  if (!row) return;
+  setCollapsed(row.closest(".node"), false);
+  row.classList.remove("hidden");
+  row.scrollIntoView({ block: "nearest" });
+  row.click();
+}
+function showInvariants(pid) {
+  renderInvariants(byId("cell-invariants"), pid, pickPath);
+  Panes.show("invariants");
+}
+renderInvariants(byId("cell-invariants"), null, pickPath);
 {
   const h = parseHash();
-  const frac = (v, d) => { const f = Number(v); return v != null && f >= 0.1 && f <= 0.9 ? f : d; };
-  initGrid(document.getElementById("grid"), { gc: frac(h.gc, 0.42), gr: frac(h.gr, 0.45) },
-    pos => writeHash({ gc: pos.gc, gr: pos.gr }));
   const row = [...tree.querySelectorAll(".lp-head, .rp")].find(r => String(r._pid) === h.p);
   if (row) {
     const node = row.closest(".node");
@@ -1657,30 +1718,9 @@ pub(crate) const VERDICTS_CSS: &str = r##".vrow { display: flex; gap: 8px; align
 .vmodel pre { max-height: 240px; overflow: auto; }
 "##;
 
-/// The 2×2 debug grid (story 48): tree and detail on top, the two listings
-/// below, one column splitter shared by both rows and one row splitter. Spliced
-/// in at `__GRID_CSS__`, after `VIEWER_CSS`.
-pub(crate) const GRID_CSS: &str = r##"header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 6px 12px; }
-header h1 { margin: 0; }
-header .sub { font-size: 12px; }
-header .chips { margin-top: 0; gap: 4px; }
-main.grid {
-  --gc: 50%; --gr: 45%;
-  flex: 1; min-height: 0; display: grid;
-  grid-template-columns: calc(var(--gc) - 3px) 6px minmax(0, 1fr);
-  grid-template-rows: calc(var(--gr) - 3px) 6px minmax(0, 1fr);
-}
-.cell { min-width: 0; min-height: 0; overflow: auto; }
-#cell-tree { grid-area: 1 / 1; display: flex; flex-direction: column; overflow: hidden; }
-#cell-detail { grid-area: 1 / 3; padding: 10px 16px 40px; }
-#cell-left { grid-area: 3 / 1; }
-#cell-right { grid-area: 3 / 3; }
-.lcell { display: flex; flex-direction: column; overflow: hidden; }
-.splitter { background: var(--border); z-index: 1; }
-.splitter:hover, .splitter:focus { background: var(--accent); outline: none; }
-.splitter.col { grid-area: 1 / 2 / 4 / 3; cursor: col-resize; }
-.splitter.row { grid-area: 2 / 1 / 3 / 4; cursor: row-resize; }
-.ltitle { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; padding: 6px 12px 2px; flex: none; }
+/// The styles of the listings of [`LISTING_JS`] (stories 48 and 49), shared by both viewers.
+/// Spliced in at `__LISTING_CSS__`, after `VIEWER_CSS` and `PANES_CSS`.
+pub(crate) const LISTING_CSS: &str = r##".ltitle { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; padding: 6px 12px 2px; flex: none; }
 .ltitle-name { font: 600 12px var(--mono); }
 .ltitle-meta { font: 11px var(--mono); color: var(--fg-muted); }
 .ltitle .fold-toggle { margin-left: auto; font: 11px var(--mono); color: var(--fg-muted); cursor: pointer; }
@@ -1698,16 +1738,9 @@ main.grid {
 .lcell > pre.lscroll { flex: 1; min-height: 0; overflow: auto; margin: 0 8px 8px; position: relative; }
 .listing .row.pulse { animation: target-pulse 1.2s ease-out; }
 @keyframes target-pulse { from { outline: 2px solid var(--accent); } to { outline: 2px solid transparent; } }
-@media (prefers-reduced-motion: reduce) { .listing .row.pulse { animation: none; outline: 2px solid var(--accent); } }
-@media (max-width: 900px) {
-  main.grid { display: flex; flex-direction: column; overflow: auto; }
-  .cell { flex: none; max-height: 70vh; border-bottom: 1px solid var(--border); }
-  #cell-tree, .lcell { height: 70vh; }
-  .splitter { display: none; }
-}"##;
+@media (prefers-reduced-motion: reduce) { .listing .row.pulse { animation: none; outline: 2px solid var(--accent); } }"##;
 
-/// The persistent listings and the grid splitters (story 48), shared by both
-/// viewers. Spliced in at `__LISTING_JS__`; needs an `el(tag, cls, text)` helper.
+/// The persistent listings (story 48), shared by both viewers. Spliced in at `__LISTING_JS__`; needs an `el(tag, cls, text)` helper.
 /// A listing is built once; a selection repaints it from a spec
 /// `{ exec: Set, decisions: Map, heads: Set, terminal: {label, abort} | null, cuts: Set,
 /// waits: Set, tags: Map }` and brings it to a target line. `annotateFrames` adds the
@@ -1876,42 +1909,6 @@ function bringListingTo(L, line) {
   void row.offsetWidth;
   row.classList.add("pulse");
   setTimeout(() => row.classList.remove("pulse"), 1200);
-}
-// `pos` is { gc, gr }: the column and row splitter positions as fractions.
-function initGrid(grid, pos, onChange) {
-  const apply = () => {
-    grid.style.setProperty("--gc", `${pos.gc * 100}%`);
-    grid.style.setProperty("--gr", `${pos.gr * 100}%`);
-  };
-  const move = (key, f) => {
-    pos[key] = Math.round(Math.min(0.9, Math.max(0.1, f)) * 100) / 100;
-    apply();
-    onChange(pos);
-  };
-  bindSplitter(grid, grid.querySelector(".splitter.col"), "x", f => move("gc", f), () => pos.gc);
-  bindSplitter(grid, grid.querySelector(".splitter.row"), "y", f => move("gr", f), () => pos.gr);
-  apply();
-}
-function bindSplitter(grid, bar, axis, move, current) {
-  bar.tabIndex = 0;
-  bar.setAttribute("role", "separator");
-  bar.setAttribute("aria-orientation", axis === "x" ? "vertical" : "horizontal");
-  const fraction = e => {
-    const r = grid.getBoundingClientRect();
-    return axis === "x" ? (e.clientX - r.left) / r.width : (e.clientY - r.top) / r.height;
-  };
-  bar.onpointerdown = e => {
-    e.preventDefault();
-    bar.setPointerCapture(e.pointerId);
-    bar.onpointermove = m => move(fraction(m));
-    bar.onpointerup = () => { bar.onpointermove = null; };
-  };
-  const steps = axis === "x" ? { ArrowLeft: -1, ArrowRight: 1 } : { ArrowUp: -1, ArrowDown: 1 };
-  bar.onkeydown = e => {
-    if (!steps[e.key]) return;
-    e.preventDefault();
-    move(current() + steps[e.key] * 0.02);
-  };
 }"##;
 
 #[cfg(test)]
@@ -2206,24 +2203,37 @@ mod tests {
     }
 
     #[test]
-    fn the_sequential_page_is_the_grid_from_the_shared_code() {
-        let page = render_html("{}");
-        assert!(page.contains(GRID_CSS));
-        assert!(page.contains(LISTING_JS));
-        assert!(!page.contains("__GRID_CSS__") && !page.contains("__LISTING_JS__"));
-        for id in ["cell-tree", "cell-detail", "cell-left", "cell-right"] {
+    fn the_sequential_page_is_the_pane_manager_from_the_shared_code() {
+        let page = render_html("{}", "{}");
+        for shared in [PANES_CSS, PANES_JS, INVARIANTS_JS, LISTING_CSS, LISTING_JS] {
+            assert!(page.contains(shared));
+        }
+        assert!(!page.contains("__PANES_JS__") && !page.contains("__INVARIANTS_JSON__"));
+        for id in [
+            "cell-tree",
+            "cell-left",
+            "cell-right",
+            "cell-detail",
+            "cell-invariants",
+            "cell-overview",
+        ] {
             assert!(
                 page.contains(&format!("id=\"{id}\"")),
-                "the grid has the cell {id}"
+                "the page has the pane {id}"
             );
         }
+        assert!(page.contains("Panes.init("), "the page registers its panes");
+        assert!(
+            !page.contains("localStorage.getItem(\"domino.panes"),
+            "only the pane manager reads the layout"
+        );
     }
 
     #[test]
     fn the_sequential_page_keeps_no_private_listing_code() {
         assert!(!TEMPLATE.contains("function makeListing"));
         assert!(!TEMPLATE.contains("function paintListing"));
-        assert!(!TEMPLATE.contains("function initGrid"));
+        assert!(!TEMPLATE.contains("function initGrid") && !TEMPLATE.contains("splitter"));
         assert!(
             !TEMPLATE.contains("listingBlock"),
             "listings are built once, not per selection"

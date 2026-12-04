@@ -247,12 +247,59 @@ mod tests {
         .unwrap()
     }
 
+    fn html_pages(dir: &Path) -> Vec<String> {
+        let mut pages = Vec::new();
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                pages.extend(html_pages(&path));
+            } else if path.extension().is_some_and(|e| e == "html") {
+                pages.push(std::fs::read_to_string(&path).unwrap());
+            }
+        }
+        pages
+    }
+
     fn failing(run: &LockstepRun) -> Vec<bool> {
         run.outcome
             .pairs
             .iter()
             .map(|p| matches!(p.verdict_of(GAME), Some(Verdict::GoalFails { .. })))
             .collect()
+    }
+
+    /// Story SE 43: the tree marks count the failing game invariant checks of each joint
+    /// path, as the trace records them, and the page embeds them.
+    #[test]
+    fn the_tree_marks_count_the_failing_game_invariant_checks_of_the_trace() {
+        let root = tempfile::tempdir().unwrap();
+        let run = game_run(&project_in("testdata/debug/se25"), None, root.path());
+        let view = crate::debug::lockstep_viewer::invariant_view(&run.outcome, &run.meta);
+        let failing_in_trace: Vec<(String, usize)> = run
+            .outcome
+            .pairs
+            .iter()
+            .map(|p| {
+                let n = p.claims.iter().filter(|c| c.verdict.is_failure()).count();
+                (p.id.clone(), n)
+            })
+            .filter(|(_, n)| *n > 0)
+            .collect();
+        let marks: Vec<(String, usize)> = view
+            .marks
+            .iter()
+            .map(|(id, m)| (id.clone(), m.goal_fails + m.inconclusive))
+            .collect();
+        assert_eq!(failing_in_trace.len(), 2);
+        assert_eq!(marks, failing_in_trace);
+        let row = view.invariants.iter().find(|r| r.name == GAME).unwrap();
+        assert_eq!((row.counts.goal_fails, row.counts.verified), (2, 2));
+        assert_eq!(row.owner, "game invariants of S");
+
+        let json = serde_json::to_string(&view).unwrap();
+        assert!(html_pages(root.path())
+            .iter()
+            .any(|page| page.contains(&json)));
     }
 
     #[test]

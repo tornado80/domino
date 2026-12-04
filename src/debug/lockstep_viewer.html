@@ -6,7 +6,8 @@ __REFRESH__<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>domino debug — joint tree</title>
 <style>
 __VIEWER_CSS__
-__GRID_CSS__
+__PANES_CSS__
+__LISTING_CSS__
 __VERDICTS_CSS__
 
 /* ---- joint-tree viewer (story 24) ---------------------------------- */
@@ -38,8 +39,6 @@ __VERDICTS_CSS__
 .kind.stuck { background: var(--fail-bg); color: var(--fail-fg); }
 .badge.stuck { background: var(--fail-bg); color: var(--fail-fg); font-weight: 600; }
 .badge.jid { background: var(--bg-inset); color: var(--fg); font-weight: 600; }
-.rels { padding: 2px 12px 4px 44px; font: 11px/1.5 var(--mono); color: var(--fg-muted); }
-.rels .rel { display: flex; gap: 6px; align-items: baseline; }
 #cell-detail h2 { font-size: 14px; margin: 0 0 4px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
 .vrow a, .path-tbl a, .stuck-entry a { color: var(--accent); }
 .subrel { margin: 2px 0 6px 26px; }
@@ -69,9 +68,8 @@ table.path-tbl td.n { text-align: right; }
 <header>
   <h1 id="h-title"></h1>
   <div class="sub" id="h-sub"></div>
-  <div class="chips" id="h-summary"></div>
 </header>
-<main class="grid" id="grid">
+<main id="panes">
   <div class="cell" id="cell-tree">
     <details id="stuck-panel">
       <summary><span class="sec-title" id="stuck-title">Stuck points</span></summary>
@@ -88,19 +86,21 @@ table.path-tbl td.n { text-align: right; }
     </div>
     <div id="tree"></div>
   </div>
-  <div class="cell" id="cell-detail"></div>
   <div class="cell lcell" id="cell-left"></div>
   <div class="cell lcell" id="cell-right"></div>
-  <div class="splitter col" aria-label="column splitter"></div>
-  <div class="splitter row" aria-label="row splitter"></div>
+  <div class="cell" id="cell-detail"></div>
+  <div class="cell" id="cell-invariants"></div>
+  <div class="cell" id="cell-overview"><div class="chips" id="h-summary"></div></div>
 </main>
 
 <script type="application/json" id="trace">__TRACE_JSON__</script>
 <script type="application/json" id="rollups">__ROLLUPS_JSON__</script>
+<script type="application/json" id="invariants">__INVARIANTS_JSON__</script>
 <script>
 "use strict";
 const T = JSON.parse(document.getElementById("trace").textContent);
 const ROLLUPS = JSON.parse(document.getElementById("rollups").textContent);
+const INV = JSON.parse(document.getElementById("invariants").textContent);
 
 const el = (tag, cls, txt) => {
   const n = document.createElement(tag);
@@ -118,6 +118,7 @@ const activatable = (n, fn) => {
 };
 __EFFECT_JS__
 __LISTING_JS__
+__PANES_JS__
 // ---- the trace, indexed --------------------------------------------------
 const nodes = T.tree.nodes;
 const pairById = new Map(T.pairs.map(p => [p.id, p]));
@@ -133,9 +134,6 @@ const LIVE = !!document.querySelector('meta[http-equiv="refresh"]');
 const KW = { branch: "if", unwrap: "unwrap", sample: "sample", "return": "return", abort: "abort" };
 // A side tree of one-sided execution (symbolic-execution story 25) has no right side: one column.
 const SIDES = T.one_sided ? [["left", "L"]] : [["left", "L"], ["right", "R"]];
-if (T.one_sided) {
-  document.getElementById("cell-right").style.display = "none";
-}
 const sitesOf = side => (side === "left" ? T.left_sites : T.right_sites) || {};
 const srcLine = (side, label) => { const s = sitesOf(side)[label]; return s ? s.line : ""; };
 const textLines = { left: (T.left_listing || "").split("\n"), right: (T.right_listing || "").split("\n") };
@@ -204,6 +202,7 @@ const badgeText = k => ({ "verified": "verified", "unreachable": "unreachable",
   "goal-fails": "GOAL FAILS", "inconclusive": "inconclusive" }[k] || k);
 const failing = v => verdictKind(v) === "goal-fails" || verdictKind(v) === "inconclusive";
 __VERDICTS_JS__
+__INVARIANTS_JS__
 const exitGuardOf = n => n.left.exit_guard || n.right.exit_guard;
 const isExitGuard = n => !!exitGuardOf(n);
 const exitGuardName = n => exitGuardOf(n).replace("-", " ");
@@ -221,8 +220,6 @@ const link = (href, text) => {
 const verdictChip = (name, v) => el("span", "badge " + badgeClass(verdictKind(v)), `${name}: ${badgeText(verdictKind(v))}`);
 // What each claim said about a pair, and the parts of its `invariant`.
 const claimsOf = pair => pair.claims || [];
-const partsOf = pair => { const c = claimsOf(pair).find(c => c.claim === "invariant"); return c ? (c.parts || []) : []; };
-const invariantFailing = pair => { const c = claimsOf(pair).find(c => c.claim === "invariant"); return !!c && failing(c.verdict); };
 // "left aborts at L27, and this claim assumes no-abort" for an unreachable verdict.
 const reasonText = (v, pair) => {
   if (!v || v.kind !== "unreachable" || !v.reason) return "";
@@ -256,7 +253,7 @@ document.getElementById("h-sub").textContent =
   claims.id = "h-claims";
   claims.type = "button";
   claims.title = "Show the Run summary";
-  claims.onclick = () => showSummary();
+  claims.onclick = () => { showSummary(); Panes.show("detail"); };
   sc.appendChild(claims);
   const sr = T.stop_reason;
   if (sr && sr.kind !== "completed" && !LIVE) {
@@ -312,17 +309,6 @@ const nodeDom = new Map();   // node index -> .node element
 const edgeDom = new Map();   // `${node}.${child}` -> .row element of a pruned / unexplored child
 let selection = null;        // { node, child }  child != null: a pruned child of node
 
-function relationList(pair) {
-  const box = el("div", "rels");
-  partsOf(pair).forEach(r => {
-    const line = el("div", "rel");
-    line.appendChild(document.createTextNode(r.name));
-    line.appendChild(el("span", "badge " + badgeClass(verdictKind(r.verdict)), badgeText(verdictKind(r.verdict))));
-    box.appendChild(line);
-  });
-  return box;
-}
-
 function nodeEl(n) {
   const wrap = el("div", "node");
   const row = el("div", "row" + (isExitGuard(n) ? " exit-guard" : ""));
@@ -345,16 +331,16 @@ function nodeEl(n) {
   const pair = n.pair && pairById.get(n.pair);
   if (pair) {
     row.appendChild(el("span", "badge jid", pair.id));
-    claimsOf(pair).forEach(c => row.appendChild(verdictChip(c.claim, c.verdict)));
+    // A one-sided run checks invariants only: the mark stands for all of them (ADR 0030 point 4).
+    if (!T.one_sided) claimsOf(pair).forEach(c => row.appendChild(verdictChip(c.claim, c.verdict)));
+    const mark = invMark(pair.id, () => showInvariants(pair.id));
+    if (mark) row.appendChild(mark);
   }
   activatable(row, e => {
     if (e.target === twist && n.children.length) { toggle(wrap); return; }
     select(n.index, null);
   });
   wrap.appendChild(row);
-  if (pair && partsOf(pair).length && invariantFailing(pair)) {
-    wrap.appendChild(relationList(pair));
-  }
   wrap._n = n;
   nodeDom.set(n.index, wrap);
   return wrap;
@@ -456,7 +442,7 @@ document.getElementById("tree-expand").onclick = () => setAll(true);
 // The hash is the only place a selection lives: a refresh reloads the page, and
 // the hash survives it. `n=<node>[&c=<child>]`, `guards=hide`, `ts` / `ds` the
 // scroll offsets of the tree and the detail pane, `ls` / `rs` those of the
-// listings, `gc` / `gr` the splitter positions as fractions.
+// listings. The layout is the pane manager's, not the hash's.
 const detail = document.getElementById("cell-detail");
 function parseHash() {
   const out = {};
@@ -832,13 +818,28 @@ tree.addEventListener("keydown", e => {
   next.click();
 });
 
-// ---- the grid splitters ------------------------------------------------------------
+// ---- the panes (ADR 0030 point 1) -------------------------------------------------
 {
-  const h = parseHash();
-  const frac = (v, d) => { const f = Number(v); return v != null && f >= 0.1 && f <= 0.9 ? f : d; };
-  initGrid(document.getElementById("grid"), { gc: frac(h.gc, 0.5), gr: frac(h.gr, 0.45) },
-    pos => writeHash({ gc: pos.gc, gr: pos.gr }));
+  const byId = id => document.getElementById(id);
+  const programs = SIDES.map(([side]) => ({ id: side, title: `${side} · ${side === "left" ? T.left_game : T.right_game}`,
+    el: byId("cell-" + side), canClose: true }));
+  if (T.one_sided) byId("cell-right").remove();
+  Panes.init(byId("panes"), {
+    key: T.one_sided ? "side" : "lockstep",
+    main: [{ id: "tree", title: "tree", el: byId("cell-tree") }, ...programs],
+    dock: [{ id: "detail", title: "Detail", el: detail },
+      { id: "invariants", title: "Invariants", el: byId("cell-invariants") },
+      { id: "overview", title: "Overview", el: byId("cell-overview") }],
+  });
 }
+// A click on a failing joint path in the Invariants tab selects its node in the tree.
+const nodeOfPair = new Map(T.pairs.map(p => [p.id, p.node]));
+const pickPath = id => { if (nodeOfPair.has(id)) select(nodeOfPair.get(id), null); };
+function showInvariants(id) {
+  renderInvariants(document.getElementById("cell-invariants"), id, pickPath);
+  Panes.show("invariants");
+}
+renderInvariants(document.getElementById("cell-invariants"), null, pickPath);
 
 // ---- exit-guard toggle ----------------------------------------------------------
 const exitGuardBox = document.getElementById("hide-exit-guards");

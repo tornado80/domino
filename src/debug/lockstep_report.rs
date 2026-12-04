@@ -71,6 +71,7 @@ pub fn flush(
         lockstep_viewer::render_html(
             &compact,
             &lockstep_viewer::stuck_rollups(outcome, &meta.claims),
+            &lockstep_viewer::invariant_view(outcome, meta),
             live,
         ),
     )?;
