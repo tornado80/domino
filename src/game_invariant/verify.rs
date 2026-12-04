@@ -216,11 +216,10 @@ impl<'a, Backend: SmtSolverBackend + Sync, Proj: Project + Sync>
         claims: &[ResolvedClaim],
         group: &ClaimGroup,
     ) -> Result<()> {
-        let composition = row;
         let group_name = group.ui_name();
         ui.lock().unwrap().start_claim_group(
             UI_SECTION_NAME,
-            composition,
+            row,
             group_name,
             claims.len().try_into().unwrap(),
         );
@@ -229,12 +228,12 @@ impl<'a, Backend: SmtSolverBackend + Sync, Proj: Project + Sync>
         for claim in claims {
             ui.lock()
                 .unwrap()
-                .start_claim(UI_SECTION_NAME, composition, group_name, claim.name());
+                .start_claim(UI_SECTION_NAME, row, group_name, claim.name());
             let claim_result =
                 self.verify_with_solver(self.query(claim, group), group, claim.name());
             ui.lock()
                 .unwrap()
-                .finish_claim(UI_SECTION_NAME, composition, group_name, claim.name());
+                .finish_claim(UI_SECTION_NAME, row, group_name, claim.name());
             if result.is_ok() {
                 result = claim_result;
             }
@@ -242,7 +241,7 @@ impl<'a, Backend: SmtSolverBackend + Sync, Proj: Project + Sync>
 
         ui.lock()
             .unwrap()
-            .finish_claim_group(UI_SECTION_NAME, composition, group_name);
+            .finish_claim_group(UI_SECTION_NAME, row, group_name);
         result
     }
 

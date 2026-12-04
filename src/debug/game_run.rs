@@ -169,7 +169,8 @@ where
 }
 
 /// The check of a run with claim `claim`: the check of the subgame invariant `claim`, or the
-/// check of the game invariants (all of them, or `claim`).
+/// check of the game invariants (all of them, or `claim`). With no claim, a composition that
+/// has only subgame invariants has no such check: [`GameError::NoGameInvariant`].
 ///
 /// Errors: as [`run_game_command`], except the oracle.
 fn game_check<P: Project>(
