@@ -22,6 +22,22 @@
 - `Sorts` in `writers/smt/contexts/mod.rs` already emits `declare-sort` for each user-defined
   type that is used.
 
+### Inherited from story 38
+
+- The type checker keeps a type parameter opaque. `+ - * /`, `< > <= >=`, `and or xor not` and
+  for-loop bounds reject an operand of a type parameter type with
+  `TypeParameterOperationError` (`domino::code::type_parameter_operation`, `src/parser/error.rs`).
+  The check is in `handle_operand` (`src/parser/package.rs`).
+- A concrete function argument, a concrete table key or an assignment to a concrete type still
+  rejects `T` with a plain `TypeMismatchError`.
+- So the code of a package or composition can do only parametric things with `T`. The SMT
+  invariant is not checked: `CONTEXT.md` (**Type parameter**) says it may use only `=` and the
+  declared functions on `T`.
+- `Type::type_parameter_name()` (`src/types.rs`) gives the name of a type parameter
+  (`UserDefinedType::Package|Game|Theorem`), never of a call record.
+- Theorem-level type parameters have no declaration span in `ParseContext.types`; the error then
+  has no declaration label.
+
 ## 1. Why this story exists
 
 `keks/ty-params` only has the monomorphic mode: each instance's concrete types go into the sort

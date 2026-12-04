@@ -43,10 +43,10 @@ type checker of `keks/ty-params` enforces this. This story finds out and closes 
 
 ## 3. Tests first
 
-- [ ] Red: a package with `x < y` on `x, y: T` is rejected, with the parameter name in the error.
-- [ ] Green: equality, tuples of `T`, `Table(T, …)`, `Maybe(T)`, sampling `T`, and calls to a
+- [x] Red: a package with `x < y` on `x, y: T` is rejected, with the parameter name in the error.
+- [x] Green: equality, tuples of `T`, `Table(T, …)`, `Maybe(T)`, sampling `T`, and calls to a
       `fn T -> Bool` parameter are accepted.
-- [ ] The test projects of story 37 still pass.
+- [x] The test projects of story 37 still pass.
 
 ## 4. State handed to the next story
 

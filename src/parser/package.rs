@@ -403,22 +403,23 @@ pub fn handle_expression(
 
         Rule::expr_and => ExpressionKind::And(
             ast.into_inner()
-                .map(|expr| handle_expression(ctx, expr, Some(&Type::boolean())))
+                .map(|expr| handle_operand(ctx, expr, Some(&Type::boolean()), "and"))
                 .collect::<Result<_, _>>()?,
         ),
         Rule::expr_or => ExpressionKind::Or(
             ast.into_inner()
-                .map(|expr| handle_expression(ctx, expr, Some(&Type::boolean())))
+                .map(|expr| handle_operand(ctx, expr, Some(&Type::boolean()), "or"))
                 .collect::<Result<_, _>>()?,
         ),
         Rule::expr_xor => ExpressionKind::Xor(
             ast.into_inner()
-                .map(|expr| handle_expression(ctx, expr, Some(&Type::boolean())))
+                .map(|expr| handle_operand(ctx, expr, Some(&Type::boolean()), "xor"))
                 .collect::<Result<_, _>>()?,
         ),
         Rule::expr_not => {
             let mut inner = ast.into_inner();
-            let content = handle_expression(ctx, inner.next().unwrap(), Some(&Type::boolean()))?;
+            let content =
+                handle_operand(ctx, inner.next().unwrap(), Some(&Type::boolean()), "not")?;
             ExpressionKind::Not(Box::new(content))
         }
 
@@ -919,12 +920,12 @@ fn handle_arithmetic_or_ordering(
     Ok(kind)
 }
 
-/// Parses an operand of an arithmetic or ordering operation.
+/// Parses an operand of an arithmetic, ordering, boolean or loop-bound operation against `expected_type`.
 ///
-/// These operations are not parametric, so an operand of a type parameter type is rejected
-/// with [`TypeParameterOperationError`], which names the parameter and its declaration. The
-/// operand is parsed without an expected type first, so this error comes before a type
-/// mismatch. Then the operand type must equal `expected_type`, if one is given.
+/// These operations are not parametric. If the operand has a type parameter type, the result
+/// is a [`TypeParameterOperationError`] that names the parameter and labels its declaration,
+/// in place of a type mismatch. Other errors and the type inference of the operand do not
+/// change.
 fn handle_operand(
     ctx: &ParseContext,
     ast: Pair<Rule>,
@@ -932,36 +933,28 @@ fn handle_operand(
     operation: &'static str,
 ) -> Result<Expression, ParseExpressionError> {
     let span = ast.as_span();
-    let at: SourceSpan = (span.start()..span.end()).into();
-    let operand = handle_expression(ctx, ast, None)?;
-    let got = operand.get_type();
-
-    if let Some(type_param) = got.type_parameter_name() {
-        let declared_at = ctx
-            .types
-            .iter()
-            .find(|(name, _)| *name == type_param)
-            .map(|(_, decl)| (decl.start()..decl.end()).into());
-        return Err(TypeParameterOperationError {
-            source_code: ctx.named_source(),
-            at,
-            declared_at,
-            operation,
-            type_param: type_param.to_string(),
-        }
-        .into());
+    let result = handle_expression(ctx, ast, expected_type);
+    let (got, at) = match &result {
+        Ok(operand) => (operand.get_type(), (span.start()..span.end()).into()),
+        Err(ParseExpressionError::TypeMismatch(err)) => (err.got.clone(), err.at),
+        Err(_) => return result,
+    };
+    let Some(type_param) = got.type_parameter_name() else {
+        return result;
+    };
+    let declared_at = ctx
+        .types
+        .iter()
+        .find(|(name, _)| *name == type_param)
+        .map(|(_, decl)| (decl.start()..decl.end()).into());
+    Err(TypeParameterOperationError {
+        source_code: ctx.named_source(),
+        at,
+        declared_at,
+        operation,
+        type_param: type_param.to_string(),
     }
-
-    match expected_type {
-        Some(expected) if *expected != got => Err(TypeMismatchError {
-            at,
-            expected: expected.clone(),
-            got,
-            source_code: ctx.named_source(),
-        }
-        .into()),
-        _ => Ok(operand),
-    }
+    .into())
 }
 
 #[derive(Error, Debug, Diagnostic)]
@@ -1522,11 +1515,11 @@ pub fn handle_code(
                 Rule::for_ => {
                     let mut parsed: Vec<Pair<Rule>> = stmt.into_inner().collect();
                     let decl_var_name = parsed[0].as_str();
-                    let lower_bound = handle_expression(&ctx.parse_ctx(), parsed.remove(1), Some(&Type::integer()))?;
+                    let lower_bound = handle_operand(&ctx.parse_ctx(), parsed.remove(1), Some(&Type::integer()), "for")?;
                     let lower_bound_type = parsed[1].as_str();
                     let bound_var_name = parsed[2].as_str();
                     let upper_bound_type = parsed[3].as_str();
-                    let upper_bound = handle_expression(&ctx.parse_ctx(), parsed.remove(4), Some(&Type::integer()))?;
+                    let upper_bound = handle_operand(&ctx.parse_ctx(), parsed.remove(4), Some(&Type::integer()), "for")?;
 
                     if decl_var_name != bound_var_name {
                         todo!("return proper error here")

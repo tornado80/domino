@@ -9,7 +9,7 @@ use crate::{
             TypeMismatchError, UndefinedOracleError, UnusedEdgeError,
         },
         package::ParseExpressionError,
-        tests::{games, packages},
+        tests::{games, packages, slice_source_span},
     },
     types::{CountSpec, Type, TypeKind},
 };
@@ -279,7 +279,7 @@ fn duplicate_const_decl() {
 }
 
 #[test]
-fn arithmetic_on_a_type_parameter_in_a_composition_is_rejected() {
+fn arithmetic_on_a_type_parameter_in_a_composition_is_rejected_with_its_declaration() {
     let pkg_code = "package P {\n    params {\n        n: Integer\n    }\n\n    oracle Get() -> Bool {\n        return true;\n    }\n}\n";
     let (name, pkg) = packages::parse(pkg_code, "P.pkg.ssp");
     let pkg_map = HashMap::from_iter(vec![(name, pkg)]);
@@ -292,5 +292,6 @@ fn arithmetic_on_a_type_parameter_in_a_composition_is_rejected() {
         panic!("expected a type parameter operation error, got {err:?}");
     };
     assert_eq!((err.operation, err.type_param.as_str()), ("+", "T"));
-    assert!(err.declared_at.is_some());
+    let declared_at = err.declared_at.expect("the declaration of T has a label");
+    assert_eq!(slice_source_span(&err.source_code, &declared_at), "T");
 }

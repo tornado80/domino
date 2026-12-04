@@ -348,6 +348,11 @@ fn each_arithmetic_and_ordering_operation_on_a_type_parameter_is_rejected() {
         ("return (x <= y);", "<="),
         ("return (x >= y);", ">="),
         ("return (1 < x);", "<"),
+        ("return (x and true);", "and"),
+        ("return (true or x);", "or"),
+        ("return (x xor true);", "xor"),
+        ("return not x;", "not"),
+        ("for i: 0 <= i < x { } return true;", "for"),
     ];
 
     let operations: Vec<_> = cases
@@ -355,6 +360,8 @@ fn each_arithmetic_and_ordering_operation_on_a_type_parameter_is_rejected() {
         .map(|(body, _)| type_parameter_operation_error(body).operation)
         .collect();
 
-    let expected: Vec<_> = cases.iter().map(|(_, op)| *op).collect();
-    assert_eq!(operations, expected);
+    assert_eq!(
+        operations,
+        ["+", "-", "*", "/", ">", "<=", ">=", "<", "and", "or", "xor", "not", "for"]
+    );
 }
