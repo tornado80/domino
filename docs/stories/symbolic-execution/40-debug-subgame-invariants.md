@@ -29,6 +29,20 @@
 - An invariant named as a dependency no longer hits `unreachable!("Not a valid dependency")`;
   that text is not in the tree.
 
+### Inherited from story 39
+
+- In a one-sided check (`free_theorem` in `src/game_invariant/free.rs`, `open_game_theorem` in
+  `src/package_invariant/open_game.rs`), each free type parameter is bound like an instance
+  binds it, to `Type::free_type_parameter(owner, name)`: the sort `TypeParam_<Owner>_<Name>`
+  (`UserDefinedType::FreeTypeParameter`). Both `C` and `C$side` get the sort of owner `C`. A new
+  one-sided entry point (a subgame, `--game C --package inst`) must build its game instance
+  through these functions, or bind the types the same way.
+- When a base declaration has a free sort, `emit_base_declarations` adds
+  `(set-option :finite-model-find true)` after `set-logic`. Without it cvc5 says `unknown`.
+  Equivalence SMT does not change (checked byte for byte).
+- The model text of a failing claim has `; cardinality of TypeParam_… is N` and elements
+  `@TypeParam_…_k`. Fixture: `testdata/type-params` (`C` verifies, `Wrong` fails, package `P`).
+
 ## 1. Why this story exists
 
 After story 37, `prove` knows `(define-game-invariant <name> packages (<inst> …) <body>)`. It

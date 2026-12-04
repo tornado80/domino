@@ -60,13 +60,13 @@ parameters, and nothing declares a sort for them.
 
 ## 3. Tests first
 
-- [ ] Red: a small composition with `types { T }` and a game invariant over `Table(T, Integer)`:
+- [x] Red: a small composition with `types { T }` and a game invariant over `Table(T, Integer)`:
       `domino prove --game C` and `domino debug --game C` verify it.
-- [ ] A wrong invariant gives a counterexample, and the report shows the size of `T` in it.
-- [ ] A package template with `types { T }`: `--package P` verifies its invariant with open calls.
-- [ ] The equivalence of two instances of that composition (with `T` bound) gives the same
+- [x] A wrong invariant gives a counterexample, and the report shows the size of `T` in it.
+- [x] A package template with `types { T }`: `--package P` verifies its invariant with open calls.
+- [x] The equivalence of two instances of that composition (with `T` bound) gives the same
       result as before this story: its SMT is byte-identical.
 
 ## 4. Acceptance
 
-- [ ] All tests of §3 green. CRAP gate on the diff: no touched function over budget.
+- [x] All tests of §3 green. CRAP gate on the diff: no touched function over budget.
