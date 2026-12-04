@@ -66,14 +66,11 @@ fn emit_base_declarations(types: impl IntoIterator<Item = Type>) -> Vec<SmtExpr>
                 TypeKind::Tuple(inner_tys) => inner_tys.iter().for_each(|ty| self.add_type(ty)),
                 // a call record is declared as a datatype of its own
                 TypeKind::UserDefined(UserDefinedType::CallRecord(_)) => {}
-                TypeKind::UserDefined(name @ UserDefinedType::FreeTypeParameter(_)) => {
-                    self.has_free_sort = true;
+                TypeKind::UserDefined(name) => {
+                    self.has_free_sort |= matches!(name, UserDefinedType::FreeTypeParameter(_));
                     if self.seen.insert(name.to_string()) {
                         self.user_defined.push(name.to_string());
                     }
-                }
-                TypeKind::UserDefined(name) if self.seen.insert(name.to_string()) => {
-                    self.user_defined.push(name.to_string());
                 }
                 _ => {}
             }
@@ -150,5 +147,34 @@ mod base_declaration_tests {
         let bound = Type::user_defined(UserDefinedType::Game("T".to_string()));
         let decls = emit_base_declarations([bound]);
         assert_eq!(first(&decls, 2), ["(set-logic ALL)", "(declare-sort T 0)"]);
+    }
+
+    /// An equivalence binds each type parameter, so its SMT has no free sort and no option
+    /// (story SE 39: the equivalence SMT does not change).
+    #[test]
+    fn an_equivalence_of_bound_instances_has_no_free_sort() {
+        use crate::{
+            gamehops::GameHop,
+            project::Project as _,
+            transforms::{theorem_transforms::EquivalenceTransform, TheoremTransform as _},
+        };
+        const PROJECT: &str = "test-projects/test-game-state-type-params";
+        let files = crate::project::DirectoryFiles::load(std::path::Path::new(PROJECT)).unwrap();
+        let project =
+            crate::project::DirectoryProject::load(std::path::PathBuf::from(PROJECT), &files)
+                .unwrap();
+        let theorem = project.get_theorem("Thm").unwrap();
+        let (theorem, auxs) = EquivalenceTransform.transform_theorem(theorem).unwrap();
+        let GameHop::Equivalence(eq) = &theorem.game_hops[0] else {
+            panic!("game hop 0 is an equivalence")
+        };
+        let eqctx = EquivalenceContext::new(eq, &theorem, &auxs);
+        let text: String = eqctx
+            .emit_base_declarations()
+            .iter()
+            .map(|e| e.to_string())
+            .collect();
+        assert!(!text.contains("finite-model-find"), "{text}");
+        assert!(!text.contains("TypeParam_"), "{text}");
     }
 }

@@ -28,6 +28,11 @@ We decided:
    check, the owner's free sorts fill it. Only the code that fills the map knows the mode. No
    caller learns it.
 
+6. **A query with a free sort runs with finite model finding** (story 39). Without it, cvc5
+   answers `unknown` where a small model exists, so a wrong invariant has no counterexample. The
+   base declarations add `(set-option :finite-model-find true)` when they declare a free sort. An
+   `unsat` answer stays a proof for every size. An equivalence has no free sort and no option.
+
 Rejected:
 
 - **Monomorphize the one-sided check** for each instantiation that the project uses. It proves

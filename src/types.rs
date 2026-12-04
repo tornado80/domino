@@ -101,6 +101,15 @@ impl Type {
         )))
     }
 
+    /// Binds each type parameter in `names` of `owner` to its [`Type::free_type_parameter`]
+    /// sort, in the shape of the `types` of an instance.
+    pub(crate) fn free_type_parameters(owner: &str, names: &[String]) -> Vec<(String, Type)> {
+        names
+            .iter()
+            .map(|name| (name.clone(), Self::free_type_parameter(owner, name)))
+            .collect()
+    }
+
     pub fn into_kind(self) -> TypeKind {
         self.kind
     }
