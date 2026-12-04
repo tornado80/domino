@@ -378,8 +378,10 @@ pub(crate) struct Debug {
     pub(crate) theorem: Option<String>,
     /// One-sided execution of each oracle of this composition (as in `games/C.comp.ssp`; not a
     /// game instance) on the Domino listing, with its parameters free. Needs no theorem. Checks
-    /// the game invariants; assumes the package invariants. The start check is
-    /// `domino prove --game C --invariant-start`.
+    /// the game invariants on the exports and each subgame invariant on the entry points of its
+    /// subgame; with `--package <instance>`, the package invariants of that instance of `C` on
+    /// the entry points of its one-package subgame (imports inlined). Assumes every invariant of
+    /// `C` on the old state. The start check is `domino prove --game C --invariant-start`.
     #[clap(long, conflicts_with_all = [
         "theorem",
         "gamehop",
@@ -390,11 +392,11 @@ pub(crate) struct Debug {
         "first_failure_per_claim",
     ])]
     pub(crate) game: Option<String>,
-    /// One-sided execution of each oracle of this package on the Domino listing, with its
-    /// parameters free and each import call an open call. Needs no theorem. The start check is
-    /// `domino prove --package P --invariant-start`.
+    /// One-sided execution of each oracle of this package template on the Domino listing, with
+    /// its parameters free and each import call an open call. Assumes only the template's own
+    /// invariants. Needs no theorem. With `--game C`: an instance name of `C` (see `--game`).
+    /// The start check is `domino prove --package P --invariant-start`.
     #[clap(long, conflicts_with_all = [
-        "game",
         "theorem",
         "gamehop",
         "claim_set",
@@ -415,8 +417,10 @@ pub(crate) struct Debug {
     /// Claim to debug. Without it, the oracle's whole obligation set (what `domino prove`
     /// discharges) is checked on one exploration: an all-claim run. With it, that claim's
     /// dependencies stay in the base frame and prune, as before. With `--game C`: the exact
-    /// declared name of one game invariant of `C`; with `--package P`, of one package invariant
-    /// of `P`.
+    /// short (declared) name or full name (as `domino prove` prints it, for example
+    /// `subgame-invariant!<name>!<C>!<inst>-<inst>!`) of one invariant in scope. A full name
+    /// alone (no `--game`, no `--theorem`) selects the composition that it names. With
+    /// `--package P` alone: the short name of one package invariant of `P`.
     #[clap(long)]
     pub(crate) claim: Option<String>,
     /// Which claims to check. `obligations` (the default): every claim of the game hop, each
@@ -522,21 +526,28 @@ pub(crate) struct Prove {
     /// Only prove this theorem (default: all theorems).
     #[clap(long)]
     pub(crate) theorem: Option<String>,
-    /// Only prove the invariant of this package, and nothing else.
-    /// Cannot be combined with --theorem or --gamehop.
+    /// Only prove the invariants of this package template, with each import call an open call
+    /// and only its own invariants assumed. Cannot be combined with --theorem or --gamehop.
+    /// With `--game C`: an instance name of `C`, whose package invariants are proved in `C`
+    /// (see `--game`).
     #[clap(long, conflicts_with = "injective_randmap")]
     pub(crate) package: Option<String>,
     /// Only prove the game invariants of this composition (as in `games/C.comp.ssp`; not a
-    /// game instance), for every value of its parameters. Needs no theorem. It assumes the
-    /// package invariants of its instances: prove them with `--package`. Plain `domino prove`
-    /// does not run this check.
-    #[clap(long, conflicts_with_all = ["package", "injective_randmap"])]
+    /// game instance), for every value of its parameters, and each subgame invariant on the
+    /// entry points of its subgame. With `--package <instance>`: only the package invariants of
+    /// that instance, on the entry points of its one-package subgame (imports inlined). Needs no
+    /// theorem. Assumes every invariant of `C` on the old state. Plain `domino prove` does not
+    /// run this check.
+    #[clap(long, conflicts_with = "injective_randmap")]
     pub(crate) game: Option<String>,
     /// Only prove the claims of this oracle. Package invariants are then only checked for
     /// packages that have an oracle of this name, and only for that oracle.
     #[clap(long)]
     pub(crate) oracle: Option<String>,
-    /// With `--package` or `--game`: a wildcard on the names of the owner's invariants.
+    /// With `--package P` alone: a wildcard on the short (declared) names of P's invariants.
+    /// With `--game C`: a wildcard on the short and the full names (as printed, for example
+    /// `game-invariant!<name>!<C>!`) of the invariants in scope. A full name alone (no
+    /// `--game`, `--package`, `--theorem`) proves that invariant in the composition it names.
     /// Otherwise: a wildcard on the names of the equivalence claims.
     #[clap(long)]
     pub(crate) claim: Option<String>,

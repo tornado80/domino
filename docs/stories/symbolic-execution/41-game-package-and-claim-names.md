@@ -89,14 +89,14 @@ to run both and compare them, in `domino prove` and in `domino debug`. Today `--
 
 ## 3. Tests first
 
-- [ ] `--game C --package inst` checks the instance's package invariants on the entry points of
+- [x] `--game C --package inst` checks the instance's package invariants on the entry points of
       its one-package subgame; `--package P` still uses open calls. Give a fixture where the two
       verdicts differ (an invariant that needs the import's behavior).
-- [ ] `--claim` with a short name and with a full name select the same claim; a pasted full name
+- [x] `--claim` with a short name and with a full name select the same claim; a pasted full name
       without `--game` works.
-- [ ] The wrong-instance error and the no-match error list the names.
-- [ ] `--game C` assumes the package invariants of C's instances (check the SMT).
+- [x] The wrong-instance error and the no-match error list the names.
+- [x] `--game C` assumes the package invariants of C's instances (check the SMT).
 
 ## 4. Acceptance
 
-- [ ] All tests green. CRAP gate on the diff. `domino easycrypt` SMT unchanged.
+- [x] All tests green. CRAP gate on the diff. `domino easycrypt` SMT unchanged.

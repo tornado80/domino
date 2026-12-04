@@ -95,7 +95,9 @@ fn the_report_names_the_assumed_package_invariants() {
     let out = prove(SE25, &["--game", "S", "--invariant-start"]);
     assert!(
         text(&out).contains(
-            "assumes the package invariants of P; prove them with domino prove --package P"
+            "assumes the package invariants of P and the game and subgame invariants of S on \
+             the old state; check the package invariants with domino prove --game S --package \
+             <instance>"
         ),
         "{}",
         text(&out)
@@ -134,7 +136,6 @@ fn clap_refuses_game_with_the_other_targets() {
     for extra in [
         &["--theorem", "T"][..],
         &["--gamehop", "0"],
-        &["--package", "P"],
         &["--injective-randmap"],
     ] {
         let mut args = vec!["--game", "S"];
@@ -177,4 +178,65 @@ fn gamehops_lists_the_game_hops_of_each_theorem() {
     let text = text(&out);
     assert!(out.status.success(), "{text}");
     assert!(text.starts_with("T:\n0: Equivalence "), "{text}");
+}
+
+/// Story SE 41 (ADR 0029): `--game C --package inst` proves the package invariants of an
+/// instance in `C`, with its imports inlined. In `testdata/game-package`, `nonneg` of `Pos`
+/// needs that the import `Get` returns 1: it fails for the template, with open calls, and
+/// holds in `G`.
+const GAME_PACKAGE: &str = "testdata/game-package";
+const NONNEG: &str = "package-invariant!nonneg!G-p!";
+
+#[test]
+fn an_invariant_that_needs_the_import_fails_for_the_template_and_holds_in_the_game() {
+    let template = prove(GAME_PACKAGE, &["--package", "Pos", "--claim", "nonneg"]);
+    assert!(!template.status.success(), "{}", text(&template));
+    let instance = prove(GAME_PACKAGE, &["--game", "G", "--package", "p"]);
+    let text = text(&instance);
+    assert!(instance.status.success(), "{text}");
+    assert!(
+        text.contains("the induction is complete only when"),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_full_claim_name_alone_proves_the_invariant_in_its_composition() {
+    for args in [
+        &["--claim", NONNEG][..],
+        &["--game", "G", "--package", "p", "--claim", NONNEG],
+        &["--game", "G", "--package", "p", "--claim", "nonneg"],
+    ] {
+        let out = prove(GAME_PACKAGE, args);
+        assert!(out.status.success(), "{args:?}: {}", text(&out));
+    }
+}
+
+#[test]
+fn a_full_claim_name_with_a_template_says_to_add_game() {
+    let out = prove(GAME_PACKAGE, &["--package", "Pos", "--claim", NONNEG]);
+    let text = words(&out);
+    assert!(!out.status.success(), "{text}");
+    assert!(text.contains("Add `--game G` --package p"), "{text}");
+}
+
+/// The text of `out` with each run of white space (and the line frame of miette) made one
+/// space, so that a test does not depend on where miette breaks a line.
+fn words(out: &Output) -> String {
+    text(out)
+        .split_whitespace()
+        .filter(|w| *w != "│")
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+#[test]
+fn a_wrong_instance_and_a_wrong_claim_list_the_names() {
+    let out = prove(GAME_PACKAGE, &["--game", "G", "--package", "Pos"]);
+    assert!(words(&out).contains("p (Pos), o (One)"), "{}", text(&out));
+    let out = prove(
+        GAME_PACKAGE,
+        &["--game", "G", "--package", "p", "--claim", "nope"],
+    );
+    assert!(words(&out).contains("are: nonneg, small"), "{}", text(&out));
 }

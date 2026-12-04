@@ -62,12 +62,15 @@ pub(crate) fn assumed_packages(comp: &Composition) -> Vec<String> {
     names
 }
 
-/// The report line that names the package invariants a game-invariant check assumes; `None`
-/// when no instance of the composition has a package invariant.
-pub(crate) fn assumption_line(packages: &[String]) -> Option<String> {
-    let first = packages.first()?;
+/// The report line that names the package invariants a check of composition `composition`
+/// assumes, with the game and subgame invariants (ADR 0029: all invariants of `C` on the old
+/// state); `None` when no instance of the composition has a package invariant.
+pub(crate) fn assumption_line(composition: &str, packages: &[String]) -> Option<String> {
+    packages.first()?;
     Some(format!(
-        "assumes the package invariants of {}; prove them with domino prove --package {first}",
+        "assumes the package invariants of {} and the game and subgame invariants of \
+         {composition} on the old state; check the package invariants with domino prove \
+         --game {composition} --package <instance>",
         packages.join(", ")
     ))
 }
@@ -303,11 +306,13 @@ mod tests {
 
     #[test]
     fn the_assumption_line_names_each_package_and_the_command() {
-        let line = assumption_line(&["P".to_string(), "Q".to_string()]).unwrap();
+        let line = assumption_line("C", &["P".to_string(), "Q".to_string()]).unwrap();
         assert_eq!(
             line,
-            "assumes the package invariants of P, Q; prove them with domino prove --package P"
+            "assumes the package invariants of P, Q and the game and subgame invariants of C on \
+             the old state; check the package invariants with domino prove --game C --package \
+             <instance>"
         );
-        assert_eq!(assumption_line(&[]), None);
+        assert_eq!(assumption_line("C", &[]), None);
     }
 }

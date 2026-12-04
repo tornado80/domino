@@ -1,0 +1,15 @@
+composition G {
+    invariant: [ ./games/G.smt2 ]
+
+    instance p = Pos {}
+    instance o = One {}
+
+    compose {
+        adversary: {
+            Step: p,
+        },
+        p: {
+            Get: o,
+        },
+    }
+}

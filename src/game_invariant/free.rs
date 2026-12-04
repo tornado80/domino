@@ -180,14 +180,40 @@ pub(crate) fn claims(eqctx: &EquivalenceContext<'_>) -> Vec<ResolvedClaim> {
         .generate_game_invariant_claims()
         .into_iter()
         .filter(|c| c.kind().invariant_side() == Some(InvariantSide::Left))
-        .map(|c| ResolvedClaim {
-            dependencies: vec![ResolvedDependency {
-                name: NO_ABORT.name().to_string(),
-                kind: ClaimKind::BuiltIn(NO_ABORT),
-            }],
-            ..c
-        })
+        .map(under_no_abort)
         .collect()
+}
+
+/// The claims of `domino prove --game C --package <instance>` (ADR 0029): each package
+/// invariant of package instance `instance` of `C` on the new state, under `left-no-abort`.
+pub(crate) fn package_claims(eqctx: &EquivalenceContext<'_>, instance: &str) -> Vec<ResolvedClaim> {
+    eqctx
+        .generate_game_or_package_invariant_claims()
+        .into_iter()
+        .filter(|c| {
+            c.kind()
+                == ClaimKind::PackageInvariant {
+                    side: InvariantSide::Left,
+                }
+        })
+        .filter(|c| {
+            eqctx
+                .left_invariant_declaration(c.name())
+                .is_some_and(|(_, inst)| inst == Some(instance))
+        })
+        .map(under_no_abort)
+        .collect()
+}
+
+/// `claim` with `left-no-abort` as its one dependency.
+fn under_no_abort(claim: ResolvedClaim) -> ResolvedClaim {
+    ResolvedClaim {
+        dependencies: vec![ResolvedDependency {
+            name: NO_ABORT.name().to_string(),
+            kind: ClaimKind::BuiltIn(NO_ABORT),
+        }],
+        ..claim
+    }
 }
 
 /// The base frame of a side tree: the declarations and definitions `prove` uses (both sides',

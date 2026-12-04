@@ -1,0 +1,10 @@
+package One {
+    state {
+        calls: Integer,
+    }
+
+    oracle Get() -> Integer {
+        calls <- (calls + 1);
+        return 1;
+    }
+}

@@ -1,0 +1,10 @@
+package Q {
+    state {
+        n: Integer,
+    }
+
+    oracle Ping() -> Integer {
+        n <- (n + 1);
+        return n;
+    }
+}

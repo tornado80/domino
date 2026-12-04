@@ -162,6 +162,22 @@ Stories 37–44 (epic `epic-type-parameters-and-subgames-in-the-debugger.md`, gr
 2026-12-04, ADRs 0026–0030) bring the type parameters and the subgame invariants of
 `keks/ty-params` into this branch and make the viewer simpler. Story 37 goes first.
 
+After story 41 (ADR 0029), the one-sided flags are the same in `domino prove` and `domino debug`
+(`src/game_invariant/scope.rs` resolves them for both):
+
+| Flags | Check | Assumes on the old state |
+|---|---|---|
+| `--package P` | template `P`, each import call an open call | only `P`'s own invariants |
+| `--game C` | game invariants on the exports, each subgame invariant on its entry points | every invariant of `C`, and `no-abort` |
+| `--game C --package inst` | package invariants of instance `inst`, on the entry points of its one-package subgame (imports inlined) | every invariant of `C`, and `no-abort` |
+| `--claim n` | only `n`: the short (declared) name, or the full name that `prove` prints | as above |
+
+A full name alone (no `--game`, `--package`, `--theorem`) selects the composition that has it.
+With `--package P` alone, a full name is an error that says to add `--game`. A run that checks a
+part of the invariants of `C` says that the induction is complete only when every invariant of
+`C` is checked. The debug runs of `--game C --package inst` are under `!game!/C!inst/`. The
+EasyCrypt commands do not change.
+
 ## 6. Working agreement (important)
 
 - Implementation is done by **Sonnet in extra-high thinking mode**, **one story per session**,

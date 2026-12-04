@@ -10,6 +10,7 @@ use shadow_rs::shadow;
 use thiserror::Error;
 shadow!(build);
 
+use sspverif::game_invariant::OneSided;
 use sspverif::project;
 use sspverif::project::Project;
 use sspverif::writers::easycrypt::export::{ExportedTheorem, SkipNote};
@@ -242,30 +243,32 @@ fn prove(p: &Prove) -> Result<(), Error> {
 
     let smtsolver = sspverif::util::smtsolver::process::ProcessSmtSolverBackend::new(p.smtsolver);
 
-    if let Some(composition) = &p.game {
-        let req = sspverif::game_invariant::GameRequest {
-            composition,
-            oracle: p.oracle.as_deref(),
-            invariant_start: p.invariant_start,
-            claim: p.claim.as_deref(),
-            transcript: p.transcript,
-            parallel: p.parallel,
-        };
-        sspverif::game_invariant::prove_game(&project, &smtsolver, &req)?;
-        return Ok(());
-    }
-
-    if let Some(package) = &p.package {
-        project.prove_package(
-            &smtsolver,
-            p.transcript,
-            p.parallel,
-            package,
-            &p.oracle,
-            p.claim.as_deref(),
-            p.invariant_start,
-        )?;
-        return Ok(());
+    match one_sided_scope(&project, p.theorem.is_some(), &p.game, &p.package, &p.claim)? {
+        Some(OneSided::Game(scope)) => {
+            let req = sspverif::game_invariant::GameRequest {
+                scope: &scope,
+                oracle: p.oracle.as_deref(),
+                invariant_start: p.invariant_start,
+                claim: p.claim.as_deref(),
+                transcript: p.transcript,
+                parallel: p.parallel,
+            };
+            sspverif::game_invariant::prove_game(&project, &smtsolver, &req)?;
+            return Ok(());
+        }
+        Some(OneSided::Template(package)) => {
+            project.prove_package(
+                &smtsolver,
+                p.transcript,
+                p.parallel,
+                &package,
+                &p.oracle,
+                p.claim.as_deref(),
+                p.invariant_start,
+            )?;
+            return Ok(());
+        }
+        None => {}
     }
 
     project.prove(
@@ -280,6 +283,27 @@ fn prove(p: &Prove) -> Result<(), Error> {
         p.injective_randmap,
     )?;
     Ok(())
+}
+
+/// The one-sided scope of `--game`, `--package` and `--claim` (ADR 0029), the same for `prove`
+/// and `debug`; `None` with `--theorem` (an equivalence) or with no one-sided flag and a
+/// `--claim` that is no full invariant name.
+fn one_sided_scope<P: project::Project>(
+    project: &P,
+    theorem_given: bool,
+    game: &Option<String>,
+    package: &Option<String>,
+    claim: &Option<String>,
+) -> Result<Option<sspverif::game_invariant::OneSided>, Error> {
+    if theorem_given {
+        return Ok(None);
+    }
+    Ok(sspverif::game_invariant::one_sided(
+        project,
+        game.as_deref(),
+        package.as_deref(),
+        claim.as_deref(),
+    )?)
 }
 
 /// Best-effort Ctrl-C handling, from here on: the first press sets the returned flag and prints
@@ -357,13 +381,11 @@ fn debug(d: &Debug) -> Result<(), Error> {
         .out
         .clone()
         .unwrap_or_else(|| project_root.join(DOMINO_DEBUG_DIR));
-    if let Some(composition) = &d.game {
-        return debug_game(d, &project, &root, composition);
+    match one_sided_scope(&project, d.theorem.is_some(), &d.game, &d.package, &d.claim)? {
+        Some(OneSided::Game(scope)) => debug_game(d, &project, &root, &scope),
+        Some(OneSided::Template(package)) => debug_package(d, &project, &root, &package),
+        None => debug_proofsteps(d, &project, &root),
     }
-    if let Some(package) = &d.package {
-        return debug_package(d, &project, &root, package);
-    }
-    debug_proofsteps(d, &project, &root)
 }
 
 /// The two-sided runs of `domino debug`: each equivalence proofstep oracle that the filters
@@ -613,36 +635,35 @@ fn smt_out_of(arg: SmtOutArg) -> sspverif::debug::smtout::SmtOut {
     }
 }
 
-/// `domino debug --game C` (symbolic-execution story 32): one-sided execution of each oracle of
-/// `C` (or of `--oracle`) on the Domino listing, into `<root>/!game!/<C>/`.
+/// `domino debug --game C [--package inst]` (symbolic-execution stories 32, 41): one-sided
+/// execution of each oracle that the scope checks (or of `--oracle`) on the Domino listing,
+/// into `<root>/!game!/<C>/`, or `<root>/!game!/<C>!<inst>/` with an instance.
 #[cfg(feature = "cvc5-lib")]
 fn debug_game<P: project::Project>(
     d: &Debug,
     project: &P,
     root: &std::path::Path,
-    composition: &str,
+    scope: &sspverif::game_invariant::GameScope,
 ) -> Result<(), Error> {
     use sspverif::debug::game_run::{assumption_line, game_runs, run_game_command};
     use sspverif::debug::index::Level;
     use sspverif::debug::side_run::StateOwner;
 
-    let runs = game_runs(
-        project,
-        composition,
-        d.oracle.as_deref(),
-        d.claim.as_deref(),
-    )?;
-    if let Some(line) = assumption_line(project, composition) {
+    let runs = game_runs(project, scope, d.oracle.as_deref(), d.claim.as_deref())?;
+    if let Some(line) = assumption_line(project, &scope.composition) {
+        println!("{line}");
+    }
+    if let Some(line) = sspverif::game_invariant::induction_note(scope, d.claim.as_deref()) {
         println!("{line}");
     }
     let level = Level::Game {
-        composition: composition.to_string(),
+        composition: scope.key(),
     };
-    let owner = StateOwner::Composition(composition.to_string());
+    let owner = StateOwner::Composition(scope.key());
     debug_free(d, root, &owner, &runs, &level, |game_run, run| {
         run_game_command(
             project,
-            composition,
+            scope,
             &game_run.oracle,
             game_run.claim.as_deref(),
             run.opts,

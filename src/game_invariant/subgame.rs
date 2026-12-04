@@ -11,6 +11,7 @@
 //! `domino prove --game C` and `domino debug --game C` both read [`checks`], so they walk the
 //! same oracles for each claim.
 
+use super::error::{Error, Result};
 use crate::package::{Composition, Export};
 use crate::theorem::ResolvedClaim;
 use crate::writers::smt::contexts::EquivalenceContext;
@@ -20,7 +21,8 @@ use crate::writers::smt::contexts::EquivalenceContext;
 /// It removes, one at a time, an instance that no other remaining instance calls and that
 /// `packages` does not list: its exports go away, and its calls become exports. The instances
 /// that are left are the subgame. Order: the exports of `comp` that stay, then the calls of
-/// each removed instance, in removal order.
+/// each removed instance, in removal order. Two calls of one oracle of one instance (from two
+/// removed callers) are one entry point: the first stays.
 pub(crate) fn subgame_exports(comp: &Composition, packages: &[String]) -> Vec<Export> {
     let mut exports = comp.exports.clone();
     let mut edges = comp.edges.clone();
@@ -38,24 +40,38 @@ pub(crate) fn subgame_exports(comp: &Composition, packages: &[String]) -> Vec<Ex
         pkgs.remove(idx);
 
         exports.retain(|export| export.to() != pkg);
-        exports.extend(
-            edges
+        for edge in edges.iter().filter(|edge| edge.from() == pkg) {
+            let entry = Export::new(edge.to(), edge.sig().clone(), edge.alias().cloned());
+            if !exports
                 .iter()
-                .filter(|edge| edge.from() == pkg)
-                .map(|edge| Export::new(edge.to(), edge.sig().clone(), edge.alias().cloned())),
-        );
+                .any(|e| e.to() == entry.to() && e.name() == entry.name())
+            {
+                exports.push(entry);
+            }
+        }
         edges.retain(|edge| edge.from() != pkg);
     }
 
     exports
 }
 
+/// What one [`Check`] checks.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum CheckKind {
+    /// The game invariants, on the exports of the composition.
+    Game,
+    /// The subgame invariant of this declared name, on the entry points of its subgame.
+    Subgame(String),
+    /// The package invariants of this package instance, on the entry points of its
+    /// one-package subgame (`--game C --package <instance>`, ADR 0029).
+    Instance(String),
+}
+
 /// One invariant check of a composition: the claims, and the composition whose exports are
 /// the oracles that the check walks.
 #[derive(Debug, Clone)]
 pub(crate) struct Check {
-    /// The declared name of the subgame invariant; `None` for the game invariants.
-    pub(crate) subgame: Option<String>,
+    pub(crate) kind: CheckKind,
     /// The composition with the entry points of the subgame as its exports. Its name, its
     /// instances and its edges are those of the composition.
     pub(crate) comp: Composition,
@@ -76,7 +92,7 @@ pub(crate) fn checks(
         .into_iter()
         .partition(|claim| eqctx.left_subgame_packages(claim.name()).is_some());
     let whole = (!game_claims.is_empty()).then(|| Check {
-        subgame: None,
+        kind: CheckKind::Game,
         comp: comp.clone(),
         claims: game_claims,
     });
@@ -85,7 +101,7 @@ pub(crate) fn checks(
             .left_subgame_packages(claim.name())
             .expect("partitioned on it");
         Check {
-            subgame: Some(declared_name(&claim).to_string()),
+            kind: CheckKind::Subgame(declared_name(&claim).to_string()),
             comp: Composition {
                 exports: subgame_exports(comp, packages),
                 ..comp.clone()
@@ -94,6 +110,49 @@ pub(crate) fn checks(
         }
     });
     whole.into_iter().chain(subgames).collect()
+}
+
+/// The check of the package invariants `claims` of package instance `instance` of `comp`: on
+/// the entry points of the subgame of `instance` alone, with its imports inlined.
+pub(crate) fn instance_check(
+    comp: &Composition,
+    instance: &str,
+    claims: Vec<ResolvedClaim>,
+) -> Check {
+    Check {
+        kind: CheckKind::Instance(instance.to_string()),
+        comp: Composition {
+            exports: subgame_exports(comp, &[instance.to_string()]),
+            ..comp.clone()
+        },
+        claims,
+    }
+}
+
+/// Makes sure that no two entry points of `check` have one oracle name: prove and debug find
+/// an entry point, its SMT functions and its run directory by its oracle name.
+///
+/// Errors: [`Error::AmbiguousEntryPoint`]; it names the instances.
+pub(crate) fn unique_entry_points(check: &Check) -> Result<()> {
+    let exports = &check.comp.exports;
+    for (idx, export) in exports.iter().enumerate() {
+        let same: Vec<&Export> = exports[idx..]
+            .iter()
+            .filter(|e| e.name() == export.name())
+            .collect();
+        if same.len() > 1 {
+            let instances = same
+                .iter()
+                .map(|e| check.comp.pkgs[e.to()].name.clone())
+                .collect();
+            return Err(Error::AmbiguousEntryPoint {
+                composition: check.comp.name.clone(),
+                oracle: export.name().to_string(),
+                instances,
+            });
+        }
+    }
+    Ok(())
 }
 
 /// The name an invariant file declares, from a claim name `<kind>!<name>!…`.
@@ -147,7 +206,10 @@ mod tests {
             .iter()
             .map(|c| {
                 (
-                    c.subgame.as_deref(),
+                    match &c.kind {
+                        CheckKind::Subgame(name) => Some(name.as_str()),
+                        _ => None,
+                    },
                     entry_points(&c.comp, &c.comp.exports),
                     c.claims.len(),
                 )

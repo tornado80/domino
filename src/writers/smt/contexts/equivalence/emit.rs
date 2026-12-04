@@ -436,6 +436,27 @@ impl<'a> EquivalenceContext<'a> {
             })
     }
 
+    /// The declared (short) name of the left invariant with claim name `claim_name`, and for a
+    /// package invariant its package instance; `None` when no left invariant has that claim
+    /// name. The `--claim` resolver (ADR 0029) reads the short name here and does not parse
+    /// the claim name.
+    pub(crate) fn left_invariant_declaration(
+        &self,
+        claim_name: &str,
+    ) -> Option<(&str, Option<&str>)> {
+        self.left_invariants
+            .iter()
+            .filter(|stmt| stmt.kind.name() == claim_name)
+            .find_map(|stmt| match &stmt.kind {
+                SmtStatementKind::PackageInvariant { name, package, .. } => {
+                    Some((name.as_str(), Some(package.as_str())))
+                }
+                SmtStatementKind::GameInvariant { name, .. }
+                | SmtStatementKind::SubGameInvariant { name, .. } => Some((name.as_str(), None)),
+                _ => None,
+            })
+    }
+
     /// The single-refutation claim assertion `prove` uses:
     /// `(assert (not (=> (and <deps>) <goal>)))`.
     pub(crate) fn emit_oracle_claim_assert(

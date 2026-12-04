@@ -852,7 +852,7 @@ mod tests {
     /// has a failing terminal.
     #[test]
     fn prove_game_fails_the_oracles_whose_side_tree_fails() {
-        use crate::game_invariant::{prove_game, GameRequest};
+        use crate::game_invariant::{prove_game, GameRequest, GameScope};
         use crate::util::smtsolver::process::{ProcessSmtSolverBackend, SolverVariant};
         let project = project();
         for oracle in side_oracles(&project, "S").unwrap() {
@@ -874,8 +874,9 @@ mod tests {
                 .pairs
                 .iter()
                 .any(|p| matches!(p.verdict_of(GAME), Some(Verdict::GoalFails { .. })));
+            let scope = GameScope::new("S", None);
             let req = GameRequest {
-                composition: "S",
+                scope: &scope,
                 oracle: Some(&oracle),
                 invariant_start: false,
                 claim: None,

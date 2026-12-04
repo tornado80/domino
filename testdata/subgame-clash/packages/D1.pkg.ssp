@@ -1,0 +1,10 @@
+package D1 {
+    import oracles {
+        Ping() -> Integer,
+    }
+
+    oracle Go1() -> Integer {
+        y <- invoke Ping();
+        return y;
+    }
+}

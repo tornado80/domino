@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 //! `--claim` with `domino prove --package P` or `--game C` (symbolic-execution story 31): a
-//! wildcard on the **declared** names of the owner's invariants (`main`, `nonce*`). The full
-//! claim name (`package-invariant!<name>!<P>!`) is not part of the interface.
+//! wildcard on the **declared** names of the owner's invariants (`main`, `nonce*`).
+//!
+//! With `--package P` alone (a template), only the declared name is the interface
+//! ([`select`], [`select_exact`]). With `--game C` (ADR 0029, story 41), `--claim` also matches
+//! the full claim name (`SmtStatementKind::name()`, for example
+//! `subgame-invariant!<name>!<C>!<inst>-<inst>!`): [`select_scoped`] compares the pattern with
+//! both names of each claim. It does not parse a name.
 
 use miette::Diagnostic;
 use thiserror::Error;
@@ -58,6 +63,59 @@ pub(crate) fn select_exact(
         return Ok(claims);
     };
     select_by(claims, name, owner, |declared| declared == name)
+}
+
+/// How `--claim` compares a pattern with a name: `domino prove` takes a wildcard, `domino
+/// debug` an exact name (the name of the run directory).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ClaimMatch {
+    Wildcard,
+    Exact,
+}
+
+impl ClaimMatch {
+    fn matches(self, pattern: &str, name: &str) -> bool {
+        match self {
+            Self::Wildcard => Wildcard::new(pattern.as_bytes())
+                .is_ok_and(|wildcard| wildcard.is_match(name.as_bytes())),
+            Self::Exact => pattern == name,
+        }
+    }
+}
+
+/// An invariant claim and its declared (short) name.
+#[derive(Debug, Clone)]
+pub(crate) struct ScopedClaim {
+    pub(crate) short: String,
+    pub(crate) claim: ResolvedClaim,
+}
+
+/// The claims of `owner` whose short name or full claim name matches `pattern`, in their
+/// order; all of them with no pattern.
+///
+/// Errors: [`NoInvariantMatches`] when no claim matches; its help lists the short names.
+pub(crate) fn select_scoped(
+    claims: Vec<ScopedClaim>,
+    pattern: Option<&str>,
+    owner: &str,
+    how: ClaimMatch,
+) -> Result<Vec<ScopedClaim>, NoInvariantMatches> {
+    let Some(pattern) = pattern else {
+        return Ok(claims);
+    };
+    let declared_names = claims.iter().map(|c| c.short.clone()).collect();
+    let selected: Vec<ScopedClaim> = claims
+        .into_iter()
+        .filter(|c| how.matches(pattern, &c.short) || how.matches(pattern, c.claim.name()))
+        .collect();
+    if selected.is_empty() {
+        return Err(NoInvariantMatches {
+            owner: owner.to_string(),
+            pattern: pattern.to_string(),
+            declared_names,
+        });
+    }
+    Ok(selected)
 }
 
 fn select_by(
@@ -129,6 +187,39 @@ mod tests {
         let err = select_exact(two(), Some("ma*"), "P").unwrap_err();
         assert_eq!(err.declared_names, ["main", "bad"]);
         assert_eq!(select_exact(two(), None, "P").unwrap().len(), 2);
+    }
+
+    fn scoped() -> Vec<ScopedClaim> {
+        ["main", "bad"]
+            .into_iter()
+            .map(|short| ScopedClaim {
+                short: short.to_string(),
+                claim: claim(&format!("package-invariant!{short}!G-p!")),
+            })
+            .collect()
+    }
+
+    fn scoped_names(claims: &[ScopedClaim]) -> Vec<&str> {
+        claims.iter().map(|c| c.claim.name()).collect()
+    }
+
+    #[test]
+    fn a_short_name_and_a_full_name_select_the_same_claim() {
+        for how in [ClaimMatch::Exact, ClaimMatch::Wildcard] {
+            let short = select_scoped(scoped(), Some("main"), "G", how).unwrap();
+            let full =
+                select_scoped(scoped(), Some("package-invariant!main!G-p!"), "G", how).unwrap();
+            assert_eq!(scoped_names(&short), ["package-invariant!main!G-p!"]);
+            assert_eq!(scoped_names(&full), scoped_names(&short));
+        }
+    }
+
+    #[test]
+    fn in_a_game_scope_the_wildcard_applies_to_both_names() {
+        let selected = select_scoped(scoped(), Some("*!ba*"), "G", ClaimMatch::Wildcard).unwrap();
+        assert_eq!(scoped_names(&selected), ["package-invariant!bad!G-p!"]);
+        let err = select_scoped(scoped(), Some("*!ba*"), "G", ClaimMatch::Exact).unwrap_err();
+        assert_eq!(err.declared_names, ["main", "bad"]);
     }
 
     #[test]

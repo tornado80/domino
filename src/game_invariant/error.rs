@@ -32,6 +32,54 @@ pub enum Error {
         known_oracle_names: Vec<String>,
     },
 
+    #[error("composition `{composition}` has no package instance named `{instance}`")]
+    #[diagnostic(help(
+        "with --game, --package takes an instance of the composition: {}",
+        .known_instances.join(", ")
+    ))]
+    UnknownInstance {
+        composition: String,
+        instance: String,
+        /// `<instance> (<template>)`, in declaration order.
+        known_instances: Vec<String>,
+    },
+
+    #[error("instance `{instance}` of composition `{composition}` has no package invariant")]
+    #[diagnostic(help("its package `{package}` declares no `invariant:` file"))]
+    NoPackageInvariant {
+        composition: String,
+        instance: String,
+        package: String,
+    },
+
+    #[error(
+        "two entry points of one check of composition `{composition}` have the oracle name \
+         `{oracle}`"
+    )]
+    #[diagnostic(help(
+        "the instances {} are called from outside the subgame with one oracle name, so the \
+         oracle name does not select one entry point. Give one of the calls an alias in the \
+         `compose` block of the composition",
+        .instances.join(", ")
+    ))]
+    AmbiguousEntryPoint {
+        composition: String,
+        oracle: String,
+        instances: Vec<String>,
+    },
+
+    #[error("`{claim}` is the full name of an invariant of composition `{composition}`")]
+    #[diagnostic(help(
+        "a package template is in no composition, so it has no full claim name. Add `--game \
+         {composition}`{}",
+        .instance.as_ref().map(|i| format!(" --package {i}")).unwrap_or_default()
+    ))]
+    FullNameNeedsGame {
+        claim: String,
+        composition: String,
+        instance: Option<String>,
+    },
+
     #[error(transparent)]
     #[diagnostic(transparent)]
     Transform(#[from] crate::transforms::theorem_transforms::EquivalenceTransformError),

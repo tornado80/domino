@@ -35,10 +35,10 @@ fn text(out: &Output) -> String {
 }
 
 #[test]
-fn clap_refuses_package_with_game_and_each_two_sided_flag() {
+fn clap_refuses_package_with_each_two_sided_flag() {
+    // with `--game`, `--package` takes an instance name (story SE 41, ADR 0029)
     for extra in [
-        &["--game", "G"][..],
-        &["--theorem", "T"],
+        &["--theorem", "T"][..],
         &["--gamehop", "0"],
         &["--claim-set", "core"],
         &["--lockstep"],

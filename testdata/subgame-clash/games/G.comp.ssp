@@ -1,0 +1,21 @@
+composition G {
+    invariant: [ ./games/G.smt2 ]
+
+    instance d1 = D1 {}
+    instance d2 = D2 {}
+    instance q1 = Q {}
+    instance q2 = Q {}
+
+    compose {
+        adversary: {
+            Go1: d1,
+            Go2: d2,
+        },
+        d1: {
+            Ping: q1,
+        },
+        d2: {
+            Ping: q2,
+        },
+    }
+}

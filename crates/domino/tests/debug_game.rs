@@ -116,6 +116,28 @@ mod runs {
             .exists());
     }
 
+    /// Story SE 41: `--game G --package p` and the full claim name alone write into
+    /// `!game!/G!p/`, by the short name of the claim.
+    #[test]
+    fn an_instance_scope_writes_into_its_own_game_directory() {
+        let project =
+            copy_of(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/game-package"));
+        let out = debug_in(project.path(), &["--game", "G", "--package", "p"]);
+        assert!(out.status.success(), "{}", text(&out));
+        let dir = project.path().join("_build/debug/!game!/G!p/Step");
+        assert!(
+            dir.join("!all-claims!/index.html").exists(),
+            "{}",
+            text(&out)
+        );
+        let out = debug_in(
+            project.path(),
+            &["--claim", "package-invariant!nonneg!G-p!"],
+        );
+        assert!(out.status.success(), "{}", text(&out));
+        assert!(dir.join("nonneg/index.html").exists(), "{}", text(&out));
+    }
+
     #[test]
     fn an_unknown_claim_lists_the_game_invariants() {
         let project = copy_of(&se25());
