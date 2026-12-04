@@ -167,8 +167,12 @@ pub enum InlStmt {
         /// when it has one: `end_P_O:` after an early return, or in an EasyCrypt listing
         /// (`crate::writers::easycrypt::lower`) the `ec_r<N> <- ec_result;` line that binds
         /// the callee's result. Otherwise `last` is the last line of the frame (the last
-        /// body, argument or call line); see [`InlStmt::own_close_line`].
+        /// body, argument or call line).
         frame_lines: (Label, Label),
+        /// The frame's own closing line: `end_P_O:` after an early return, or the result
+        /// line of an EasyCrypt listing. It runs when the call returns. `None` for a frame
+        /// of the debugger listing with no early return (there are no braces).
+        close_line: Option<Label>,
         /// The argument-binding rows, `(first, last)`; `None` for a 0-arg
         /// oracle.
         arg_lines: Option<(Label, Label)>,
@@ -224,30 +228,6 @@ impl InlStmt {
             InlStmt::Call { frame_lines, .. } => frame_lines.1,
             other => other.label(),
         }
-    }
-
-    /// The closing line of an inlined call's frame when the frame has a line of its own
-    /// (`end_P_O:`, or the result line of an EasyCrypt listing): it runs when the call
-    /// returns. `None` for a frame that ends at its last body, argument or call line, and
-    /// for every other statement.
-    pub fn own_close_line(&self) -> Option<Label> {
-        let InlStmt::Call {
-            label,
-            body,
-            frame_lines,
-            arg_lines,
-            ..
-        } = self
-        else {
-            return None;
-        };
-        let inner_end = body
-            .0
-            .last()
-            .map(InlStmt::last_line)
-            .or(arg_lines.map(|(_, last)| last))
-            .unwrap_or(*label);
-        (frame_lines.1 > inner_end).then_some(frame_lines.1)
     }
 }
 
@@ -989,10 +969,10 @@ impl<'c> Inliner<'c> {
         )?;
         // no braces (ADR 0030 point 3): a frame with an early return ends at the label its
         // `goto`s jump to; any other frame ends at its own last line
-        let close_label = match callee_frame.end.get() {
-            Some(end) => self.emit(indent, &format!("{end}:")),
-            None => self.line,
-        };
+        let close_line = callee_frame
+            .end
+            .get()
+            .map(|end| self.emit(indent, &format!("{end}:")));
 
         Ok(InlStmt::Call {
             label,
@@ -1005,7 +985,8 @@ impl<'c> Inliner<'c> {
             },
             bind,
             body,
-            frame_lines: (label, close_label),
+            frame_lines: (label, close_line.unwrap_or(self.line)),
+            close_line,
             arg_lines,
         })
     }

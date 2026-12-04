@@ -212,8 +212,11 @@ fn block_and_frame_line_ranges_are_populated() {
                     frame,
                     frame_lines,
                     arg_lines,
+                    close_line,
                     ..
                 } => {
+                    // story SE 42: the result line runs when the call returns
+                    assert_eq!(*close_line, Some(frame_lines.1));
                     calls += 1;
                     assert_eq!(frame_lines.0, *label, "the call line opens the frame");
                     assert!(line(&inl, *label).trim().starts_with("(* "));

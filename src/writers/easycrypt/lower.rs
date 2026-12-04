@@ -1164,6 +1164,7 @@ impl<'c> Lowerer<'c> {
             bind,
             body,
             frame_lines: (label, close_label),
+            close_line: Some(close_label),
             arg_lines,
         })
     }

@@ -1023,6 +1023,7 @@ impl<'a> Executor<'a> {
             bind,
             body,
             arg_lines,
+            close_line,
             ..
         } = call
         else {
@@ -1043,7 +1044,7 @@ impl<'a> Executor<'a> {
             ip: 0,
             kind: FrameKind::Call {
                 bind: bind.clone(),
-                close_label: call.own_close_line(),
+                close_label: *close_line,
             },
         });
     }
