@@ -4,7 +4,7 @@
 **Branch:** `amir/easycrypt-export`
 **Decisions:** owner's grilling session of 2026-12-04, Questions 1 to 13. ADRs 0026 to 0030.
 **Effort:** L.
-**Status:** Done. All stories (37 to 44) are done.
+**Status:** Stories 37 to 44 are done. Open: the sequential viewer has no randomness-mapping anchors yet (ADR 0030 point 2; the sequential trace has no mapping-pair data), and the owner decisions listed in the reports of stories 40 to 44.
 
 ---
 
