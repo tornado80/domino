@@ -93,7 +93,7 @@
 //! ec_r1 <- ec_result_1;                     <- closes the frame; the callee's fall-through Abort
 //! ```
 //!
-//! so `frame_lines` is `(call line, closing line)`. The listing is valid
+//! so the frame runs from the Call's `label` to its `close_line`. The listing is valid
 //! EasyCrypt: wrapped in a module next to the exported `Comp_*.ec` it
 //! compiles (see the tests).
 
@@ -1163,8 +1163,7 @@ impl<'c> Lowerer<'c> {
             },
             bind,
             body,
-            frame_lines: (label, close_label),
-            close_line: Some(close_label),
+            close_line: close_label,
             arg_lines,
         })
     }

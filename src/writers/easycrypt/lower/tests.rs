@@ -210,24 +210,20 @@ fn block_and_frame_line_ranges_are_populated() {
                 InlStmt::Call {
                     label,
                     frame,
-                    frame_lines,
                     arg_lines,
                     close_line,
                     ..
                 } => {
-                    // story SE 42: the result line runs when the call returns
-                    assert_eq!(*close_line, Some(frame_lines.1));
                     calls += 1;
-                    assert_eq!(frame_lines.0, *label, "the call line opens the frame");
                     assert!(line(&inl, *label).trim().starts_with("(* "));
                     // The frame closes on the callee's result binding.
-                    assert!(line(&inl, frame_lines.1).contains(" <- ec_result"));
+                    assert!(line(&inl, *close_line).contains(" <- ec_result"));
                     match arg_lines {
                         None => assert!(frame.arg_bindings.is_empty()),
                         Some((first, last)) => {
                             assert_eq!(*first, label + 1);
                             assert_eq!(last - first + 1, frame.arg_bindings.len());
-                            assert!(*last < frame_lines.1);
+                            assert!(last < close_line);
                         }
                     }
                 }
