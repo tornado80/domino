@@ -22,7 +22,11 @@ window.requestAnimationFrame = cb => setTimeout(() => cb(performance.now()), 16)
       [[10, 20, 40], [10, 30, 30], 30, 30],
       [[10], [15], 3, 8],
     ];
-    out.interpolate = cases.map(([xs, ys, x, want]) => Link.interpolate(xs, ys, x) === want);
+    // Only the failing cases are listed, with the value that `interpolate` gave.
+    cases.forEach(([xs, ys, x, want], i) => {
+      const got = Link.interpolate(xs, ys, x);
+      if (got !== want) out.interpolate.push({ case: i, got, want });
+    });
     let anchors = [];
     const set = Link.setAnchors;
     Link.setAnchors = list => { anchors = list; set(list); };
@@ -38,6 +42,7 @@ window.requestAnimationFrame = cb => setTimeout(() => cb(performance.now()), 16)
     for (const [a, b] of anchors) {
       const lr = L.view.shown(a), rr = R.view.shown(b);
       if (!lr || !rr) continue;
+      // A wheel event makes the left pane the source of the scroll, as a reader's scroll does.
       L.pre.dispatchEvent(new WheelEvent("wheel", { deltaY: 1 }));
       L.pre.scrollTop = Math.max(0, lr.offsetTop + lr.offsetHeight / 2 - L.pre.clientHeight / 2);
       L.pre.dispatchEvent(new Event("scroll"));

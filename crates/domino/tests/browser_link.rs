@@ -7,7 +7,8 @@
 //! probe `tests/browser/link_probe.js` into it and loads it in headless Chrome
 //! (`--headless=new --dump-dom`, a temporary profile). The probe checks the 8 cases of
 //! `Link.interpolate` and, for each anchor of the node with the most anchors, that the
-//! matched lines are level after a scroll of the left pane.
+//! matched lines are level after a scroll of the left pane. It needs the `cvc5-lib` feature
+//! (it runs `domino debug`); without the feature it is not built.
 
 #![cfg(feature = "cvc5-lib")]
 
@@ -15,6 +16,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 const PROBE: &str = include_str!("browser/link_probe.js");
+/// The element that the probe writes its result into.
+const OUT_TAG: &str = "<pre id=\"probe-out\">";
 
 fn copy_dir(src: &Path, dst: &Path) {
     std::fs::create_dir_all(dst).unwrap();
@@ -51,8 +54,8 @@ fn lockstep_page(dir: &Path) -> PathBuf {
     )
 }
 
-/// The DOM of `page` after headless Chrome ran its scripts.
-fn dump_dom(chrome: &str, page: &Path, profile: &Path) -> String {
+/// The DOM of `page` after headless Chrome ran its scripts, and Chrome's stderr.
+fn dump_dom(chrome: &str, page: &Path, profile: &Path) -> (String, String) {
     let out = Command::new(chrome)
         .args([
             "--headless=new",
@@ -65,12 +68,18 @@ fn dump_dom(chrome: &str, page: &Path, profile: &Path) -> String {
         .arg(format!("file://{}", page.display()))
         .output()
         .unwrap();
-    String::from_utf8_lossy(&out.stdout).into_owned()
+    (
+        String::from_utf8_lossy(&out.stdout).into_owned(),
+        format!("{}: {}", out.status, String::from_utf8_lossy(&out.stderr)),
+    )
 }
 
 #[test]
 fn the_lockstep_link_keeps_matched_lines_level_in_chrome() {
-    let Ok(chrome) = std::env::var("DOMINO_CHROME") else {
+    let Some(chrome) = std::env::var("DOMINO_CHROME")
+        .ok()
+        .filter(|v| !v.is_empty())
+    else {
         eprintln!("skipped: DOMINO_CHROME is not set");
         return;
     };
@@ -82,16 +91,13 @@ fn the_lockstep_link_keeps_matched_lines_level_in_chrome() {
         html.replace("</body>", &format!("<script>{PROBE}</script></body>")),
     )
     .unwrap();
-    let dom = dump_dom(&chrome, &probe_page, &dir.path().join("profile"));
-    let start = dom
-        .find("<pre id=\"probe-out\">")
-        .expect("the probe ran to its end")
-        + 20;
+    let (dom, chrome_log) = dump_dom(&chrome, &probe_page, &dir.path().join("profile"));
+    let Some(at) = dom.find(OUT_TAG) else {
+        panic!("the probe did not run to its end; chrome: {chrome_log}");
+    };
+    let start = at + OUT_TAG.len();
     let result = &dom[start..start + dom[start..].find("</pre>").unwrap()];
-    assert!(
-        result.contains(r#""interpolate":[true,true,true,true,true,true,true,true]"#),
-        "{result}"
-    );
+    assert!(result.contains(r#""interpolate":[]"#), "{result}");
     assert!(result.contains(r#""errors":[]"#), "{result}");
     assert!(
         result.contains(r#""ok":true"#) && !result.contains(r#""ok":false"#),
