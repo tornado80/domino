@@ -38,11 +38,11 @@
 
 ## 2. Tests first
 
-- [ ] The sequential `index.html` has no `Link.init` and no link toggle; the lockstep page has.
-- [ ] Both viewers include the shared code once (no duplicate function bodies).
-- [ ] With `DOMINO_CHROME` set, the browser test passes; without it, it is skipped.
+- [x] The sequential `index.html` has no `Link.init` and no link toggle; the lockstep page has.
+- [x] Both viewers include the shared code once (no duplicate function bodies).
+- [x] With `DOMINO_CHROME` set, the browser test passes; without it, it is skipped.
 
 ## 3. Acceptance
 
-- [ ] All touched tests green (filtered, capped, skip 4WHS and yao).
-- [ ] Complexity: gate or hand count (JS functions counted by hand, each under 15).
+- [x] All touched tests green (filtered, capped, skip 4WHS and yao).
+- [x] Complexity: gate or hand count (JS functions counted by hand, each under 15).

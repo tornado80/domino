@@ -6,7 +6,8 @@
 **Decisions:** owner review of the open decisions of stories 37 to 44, 2026-12-05. ADR 0031 (new),
 ADR 0028 point 5, ADR 0029 point 1 and 6, ADR 0030 points 1 to 4.
 **Effort:** L.
-**Status:** in progress (stories 45 to 48 done).
+**Status:** stories 45 to 49 implemented. Complexity is UNMEASURED for all five (bwrap). Open
+owner decisions: story 45 (3), 46 (4), 47 (3), 48 (1), 49 (2); see the implementation reports.
 
 ---
 
@@ -37,7 +38,7 @@ After this epic:
 | 2 | 46 | An equivalence assumes the invariants; a theorem run checks them first | `46-a-gamehop-assumes-the-invariants.md` | 45 | Done |
 | 3 | 47 | Subgame entry points are named `<instance>.<oracle>` | `47-subgame-entry-point-names.md` | — | Done |
 | 4 | 48 | Every inlined frame has a closing line in both listings | `48-one-frame-shape.md` | — | Done |
-| 5 | 49 | Viewer clean-up: shared code, no sequential link, a browser test | `49-viewer-clean-up.md` | — | Open |
+| 5 | 49 | Viewer clean-up: shared code, no sequential link, a browser test | `49-viewer-clean-up.md` | — | Done |
 
 Do them in this order, one story per session.
 
