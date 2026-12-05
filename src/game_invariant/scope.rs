@@ -467,10 +467,9 @@ mod tests {
     #[test]
     fn a_short_oracle_name_of_two_entry_points_is_an_error() {
         let check = subgame_check("testdata/subgame-clash");
-        let Error::AmbiguousOracle { full_names, .. } =
-            entry_point(&check.comp, "Ping").unwrap_err()
-        else {
-            panic!("not AmbiguousOracle");
+        let err = entry_point(&check.comp, "Ping").unwrap_err();
+        let Error::AmbiguousOracle { full_names, .. } = err else {
+            panic!("{err}");
         };
         assert_eq!(full_names, ["q2.Ping", "q1.Ping"]);
         assert_eq!(entry_point(&check.comp, "q1.Ping").unwrap(), "q1.Ping");

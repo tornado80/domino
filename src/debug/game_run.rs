@@ -140,10 +140,12 @@ fn no_invariant_in_scope(composition: &str) -> DebugError {
 /// checks only that invariant, and the run directory has its short name. For a subgame or
 /// package invariant, `oracle` is an entry point of its subgame and the tree is the subgame
 /// tree: the entry oracle with the subgame below it inlined ([`GameRun`]).
+/// `oracle` is the full name, or the short name `O` of the one entry point `<instance>.O` of the
+/// check; the run directory has the full name.
 ///
 /// Errors: [`GameError::UnknownComposition`], [`GameError::UnknownOracle`] (it lists the
-/// oracles of the check), [`GameError::NoInvariantInScope`] (the errors of
-/// `domino prove --game C`), and [`DebugError::NoInvariantMatches`] when no game invariant has
+/// oracles of the check), [`GameError::AmbiguousOracle`], [`GameError::NoInvariantInScope`]
+/// (the errors of `domino prove --game C`), and [`DebugError::NoInvariantMatches`] when no game invariant has
 /// the name `claim` (its help lists the game invariants of `C`). All come before any solver
 /// work.
 #[allow(clippy::too_many_arguments)]

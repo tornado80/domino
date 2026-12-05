@@ -44,7 +44,8 @@ pub struct GameRequest<'r> {
 /// Errors: [`Error::UnknownComposition`] (the help lists the compositions), the errors of
 /// [`scope_checks`] (before any solver work), [`Error::UnknownOracle`] (the help lists the
 /// exports of `C`), [`Error::AmbiguousOracle`] (`--oracle` takes a short name `O` of a subgame
-/// entry point `<instance>.O` only when it is unique in the check), and [`Error::Parallel`] when a claim is not proved.
+/// entry point `<instance>.O` only when it is unique in the check), and [`Error::Parallel`]
+/// when a claim is not proved.
 pub fn prove_game<P: Project + Sync>(
     project: &P,
     backend: &(impl SmtSolverBackend + Sync),
