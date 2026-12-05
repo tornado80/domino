@@ -23,7 +23,6 @@ use crate::debug::driver::{
 use crate::debug::invariant_marks::{InvariantSource, InvariantView};
 use crate::debug::layout::Layout;
 use crate::debug::panes::{INVARIANTS_JS, PANES_CSS, PANES_JS};
-use crate::debug::scroll_link::LINK_JS;
 
 /// The spelling of `run`'s artifact names: prefixed with its strategy, so that both Domino
 /// strategies can write into one directory (story 19 §4.6).
@@ -500,7 +499,6 @@ fn render_html(trace_json: &str, invariants_json: &str) -> String {
         .replace("__INVARIANTS_JS__", INVARIANTS_JS)
         .replace("__EFFECT_JS__", EFFECT_JS)
         .replace("__LISTING_JS__", LISTING_JS)
-        .replace("__LINK_JS__", LINK_JS)
         .replace("__VERDICTS_JS__", VERDICTS_JS)
         .replace("__VERDICTS_CSS__", VERDICTS_CSS)
         .replace("__INVARIANTS_JSON__", &escape(invariants_json))
@@ -1096,7 +1094,6 @@ function renderDetail(lp, rp) {
 // ---- the listings: built once, repainted per selection (story 20) ---------
 
 __LISTING_JS__
-__LINK_JS__
 __PANES_JS__
 const listings = {
   left: makeListing(document.getElementById("cell-left"), `left · ${T.left_game} · ${T.oracle}`, T.left_listing || "", legend(), T.left_folded),
@@ -1105,9 +1102,8 @@ const listings = {
 
 // `lp` is the left path, or the synthetic row of a top-level left-branch prune;
 // `rp` is the right path or right-branch prune, or null.
-// The anchors of linked scrolling (ADR 0030 point 2): the oracle start and the two terminals.
+// The two listings scroll on their own: the sequential viewer has no scroll link (story 49).
 function showListings(lp, rp) {
-  Link.setAnchors(rp ? [[1, 1], [lp.terminal.label, rp.terminal.label]] : []);
   paintListing(listings.left, pathSpec(lp));
   bringListingTo(listings.left, lp.terminal.label);
   if (rp) {
@@ -1223,16 +1219,6 @@ tree.addEventListener("keydown", e => {
 
 // ---- the panes (ADR 0030 point 1) and the restore from the hash ------------------
 const byId = id => document.getElementById(id);
-Panes.init(byId("panes"), {
-  key: "sequential",
-  main: [{ id: "tree", title: "tree", el: byId("cell-tree") },
-    { id: "left", title: `left · ${T.left_game}`, el: byId("cell-left"), canClose: true },
-    { id: "right", title: `right · ${T.right_game}`, el: byId("cell-right"), canClose: true }],
-  dock: [{ id: "detail", title: "Detail", el: detail },
-    { id: "invariants", title: "Invariants", el: byId("cell-invariants") },
-    { id: "overview", title: "Overview", el: byId("cell-overview") }],
-});
-Link.init("sequential", listings.left, listings.right);
 // A click on a failing path in the Invariants tab selects that path in the tree.
 function pickPath(pid) {
   const row = [...tree.querySelectorAll(".rp")].find(r => String(r._pid) === pid);
@@ -1242,11 +1228,9 @@ function pickPath(pid) {
   row.scrollIntoView({ block: "nearest" });
   row.click();
 }
-function showInvariants(pid) {
-  renderInvariants(byId("cell-invariants"), pid, pickPath);
-  Panes.show("invariants");
-}
-renderInvariants(byId("cell-invariants"), null, pickPath);
+const showInvariants = initViewer("sequential", [
+  { id: "left", title: `left · ${T.left_game}`, el: byId("cell-left"), canClose: true },
+  { id: "right", title: `right · ${T.right_game}`, el: byId("cell-right"), canClose: true }], pickPath);
 {
   const h = parseHash();
   const row = [...tree.querySelectorAll(".lp-head, .rp")].find(r => String(r._pid) === h.p);
@@ -2214,15 +2198,13 @@ mod tests {
     #[test]
     fn the_sequential_page_is_the_pane_manager_from_the_shared_code() {
         let page = render_html("{}", "{}");
-        for shared in [
-            PANES_CSS,
-            PANES_JS,
-            INVARIANTS_JS,
-            LISTING_CSS,
-            LISTING_JS,
-            LINK_JS,
-        ] {
+        for shared in [PANES_CSS, PANES_JS, INVARIANTS_JS, LISTING_CSS, LISTING_JS] {
             assert!(page.contains(shared));
+            assert_eq!(
+                page.matches(shared).count(),
+                1,
+                "the shared code is in the page once"
+            );
         }
         assert!(!page.contains("__PANES_JS__") && !page.contains("__LINK_JS__"));
         assert!(!page.contains("__INVARIANTS_JSON__"));
@@ -2239,11 +2221,34 @@ mod tests {
                 "the page has the pane {id}"
             );
         }
-        assert!(page.contains("Panes.init("), "the page registers its panes");
+        assert!(
+            page.contains("initViewer(\"sequential\""),
+            "the page registers its panes"
+        );
         assert!(
             !page.contains("localStorage.getItem(\"domino.panes"),
             "only the pane manager reads the layout"
         );
+    }
+
+    /// Story 49: the two panes of the sequential viewer scroll on their own.
+    #[test]
+    fn the_sequential_page_has_no_scroll_link() {
+        let page = render_html("{}", "{}");
+        assert!(!page.contains("const Link = "), "no link code");
+        assert!(!page.contains("Link.init(") && !page.contains("Link.setAnchors("));
+        assert!(
+            !page.contains("scroll the two programs together"),
+            "no link toggle"
+        );
+    }
+
+    /// Story 49: the viewer start (panes, dock tabs, Invariants tab) is the shared `initViewer`.
+    #[test]
+    fn the_sequential_page_keeps_no_private_viewer_start() {
+        assert!(!TEMPLATE.contains("Panes.init("));
+        assert!(!TEMPLATE.contains("function showInvariants"));
+        assert!(!TEMPLATE.contains("renderInvariants("));
     }
 
     #[test]

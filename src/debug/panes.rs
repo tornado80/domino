@@ -206,6 +206,25 @@ pub(crate) const PANES_JS: &str = r##"const Panes = (() => {
   }
   return { init, show, onLayout: fn => hooks.push(fn) };
 })();
+// The start of a viewer, the same for both viewers: the tree pane, then the program panes
+// `programs` (each `{ id, title, el, canClose }`), and the dock tabs Detail, Invariants and
+// Overview. `key` names the stored layout. Needs the cells `#panes`, `#cell-tree`,
+// `#cell-detail`, `#cell-invariants` and `#cell-overview`, and `renderInvariants`. A click on a
+// failing path in the Invariants tab calls `pickPath(pathId)`. Returns `showInvariants(pathId)`:
+// it filters the Invariants tab to that path and shows the tab.
+function initViewer(key, programs, pickPath) {
+  const byId = id => document.getElementById(id);
+  const box = byId("cell-invariants");
+  Panes.init(byId("panes"), {
+    key,
+    main: [{ id: "tree", title: "tree", el: byId("cell-tree") }, ...programs],
+    dock: [{ id: "detail", title: "Detail", el: byId("cell-detail") },
+      { id: "invariants", title: "Invariants", el: box },
+      { id: "overview", title: "Overview", el: byId("cell-overview") }],
+  });
+  renderInvariants(box, null, pickPath);
+  return id => { renderInvariants(box, id, pickPath); Panes.show("invariants"); };
+}
 "##;
 
 /// The tree's invariant mark and the *Invariants* tab (ADR 0030 point 4), shared by both

@@ -466,6 +466,11 @@ mod tests {
             LINK_JS,
         ] {
             assert!(page.contains(shared));
+            assert_eq!(
+                page.matches(shared).count(),
+                1,
+                "the shared code is in the page once"
+            );
         }
         assert!(!page.contains("__PANES_CSS__") && !page.contains("__LINK_JS__"));
         assert!(!page.contains("__INVARIANTS_JSON__"));
@@ -482,7 +487,19 @@ mod tests {
                 "the page has the pane {id}"
             );
         }
-        assert!(page.contains("Panes.init("));
+        assert!(page.contains("initViewer("));
+        assert!(
+            page.contains("Link.init(\"lockstep\""),
+            "the lockstep page keeps the link"
+        );
+    }
+
+    /// Story 49: the viewer start (panes, dock tabs, Invariants tab) is the shared `initViewer`.
+    #[test]
+    fn the_viewer_keeps_no_private_viewer_start() {
+        assert!(!TEMPLATE.contains("Panes.init("));
+        assert!(!TEMPLATE.contains("function showInvariants"));
+        assert!(!TEMPLATE.contains("renderInvariants("));
     }
 
     #[test]

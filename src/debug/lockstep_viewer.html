@@ -829,28 +829,18 @@ tree.addEventListener("keydown", e => {
 });
 
 // ---- the panes (ADR 0030 point 1) -------------------------------------------------
+let showInvariants;
 {
   const byId = id => document.getElementById(id);
   const programs = SIDES.map(([side]) => ({ id: side, title: `${side} · ${side === "left" ? T.left_game : T.right_game}`,
     el: byId("cell-" + side), canClose: true }));
   if (T.one_sided) byId("cell-right").remove();
-  Panes.init(byId("panes"), {
-    key: T.one_sided ? "side" : "lockstep",
-    main: [{ id: "tree", title: "tree", el: byId("cell-tree") }, ...programs],
-    dock: [{ id: "detail", title: "Detail", el: detail },
-      { id: "invariants", title: "Invariants", el: byId("cell-invariants") },
-      { id: "overview", title: "Overview", el: byId("cell-overview") }],
-  });
+  // A click on a failing joint path in the Invariants tab selects its node in the tree.
+  const nodeOfPair = new Map(T.pairs.map(p => [p.id, p.node]));
+  showInvariants = initViewer(T.one_sided ? "side" : "lockstep", programs,
+    id => { if (nodeOfPair.has(id)) select(nodeOfPair.get(id), null); });
   Link.init("lockstep", listings.left, T.one_sided ? null : listings.right);
 }
-// A click on a failing joint path in the Invariants tab selects its node in the tree.
-const nodeOfPair = new Map(T.pairs.map(p => [p.id, p.node]));
-const pickPath = id => { if (nodeOfPair.has(id)) select(nodeOfPair.get(id), null); };
-function showInvariants(id) {
-  renderInvariants(document.getElementById("cell-invariants"), id, pickPath);
-  Panes.show("invariants");
-}
-renderInvariants(document.getElementById("cell-invariants"), null, pickPath);
 
 // ---- exit-guard toggle ----------------------------------------------------------
 const exitGuardBox = document.getElementById("hide-exit-guards");

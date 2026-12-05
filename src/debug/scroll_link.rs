@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 //! Linked scrolling of the two program panes (ADR 0030 point 2, symbolic-execution story 44):
-//! inline JS, spliced into both debug viewers at `__LINK_JS__`, after `__LISTING_JS__`.
+//! inline JS, spliced into the lockstep viewer at `__LINK_JS__`, after `__LISTING_JS__`. The
+//! sequential viewer has no link (story 49): its two panes scroll on their own.
 //!
 //! The output is static text: a page stays byte-identical for an unchanged project.
 
