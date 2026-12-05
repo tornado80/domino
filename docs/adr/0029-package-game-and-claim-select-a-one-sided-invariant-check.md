@@ -16,8 +16,8 @@ We decided:
    | Flags | Check |
    |---|---|
    | `--package P` | template `P`, imports are open calls (as now) |
-   | `--game C` | game and subgame invariants of composition `C`, parameters free |
-   | `--game C --package inst` | package invariants of instance `inst` of `C`, as a one-package subgame |
+   | `--game C` | every invariant of composition `C`, parameters free: game and subgame invariants, and the package invariants of each instance as one-package subgames (owner review, 2026-12-05, decision 4) |
+   | `--game C --package inst` | only the package invariants of instance `inst` of `C`, as a one-package subgame |
    | add `--claim n` | only the invariant `n` of that scope |
 
    With `--game`, `--package` takes an **instance** name of `C`; without it, a **template** name.
@@ -38,8 +38,9 @@ We decided:
    own invariants: an open call sees nothing else. Each `--game C` form assumes **all** invariants
    of `C` in the old state (package invariants of its instances, game and subgame invariants)
    plus `no-abort`, and proves the selected one: mutual induction, as siccegge's `prove` does. The
-   induction is complete only when every invariant of `C` is checked; a `--claim` run says so in
-   its report.
+   induction is complete only when every invariant of `C` is checked: plain `--game C` does that,
+   and a run narrowed by `--package inst` or `--claim` says so in its report. So
+   `--game C --claim <full name of a package invariant>` finds that invariant.
 
 Rejected:
 
@@ -54,6 +55,9 @@ Rejected:
 - **The modular rule everywhere** (`--game C` assumes package invariants that a separate
   `--package` run proves, and no subgame invariants). A `--game C` verdict could then differ from
   siccegge's `prove`.
+- **Plain `--game C` checks only the game and subgame invariants** (the first version of this
+  ADR). A plain `--game C` run then assumes package invariants that it does not prove, and the
+  theorem run of ADR 0031 would need a second form to complete the induction.
 - **Assume only `no-abort`.** Invariants that need each other (SPQXDH `keys-kem-honesty` reads
   `kem`) would fail.
 - **Parse the full claim name.** Names can contain `-` and `!`, and the format would be copied

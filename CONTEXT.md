@@ -171,7 +171,8 @@ _Distinguish_: **state relation** and **invariant**. Those relate the two sides 
 package invariant or a game invariant is about **one side** only.
 _Distinguish_ also the two strengths of a game invariant check: inside an equivalence, it is proved
 for the two game instances, with their constants bound; on its own, it is proved for its
-composition, for every value of the composition's parameters. The second is the stronger claim and
+composition, for every value of the composition's parameters. ADR 0031 keeps only the second: an
+equivalence assumes the invariants, and a theorem run checks them first for each composition. The second is the stronger claim and
 the one the side-invariant lemma needs. "The game" of a game invariant check on its own is always
 the composition, never a game instance.
 

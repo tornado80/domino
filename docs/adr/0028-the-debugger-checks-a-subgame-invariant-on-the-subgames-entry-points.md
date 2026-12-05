@@ -22,8 +22,17 @@ We decided:
    subgame tree whose subgame is the whole composition.
 4. **Dependencies follow the prover:** built-in for every claim, as above. A lemma that names one
    gets a normal error, not a panic.
+5. **A subgame entry point is named `<instance>.<oracle>`**, for example `fwd2.Send` (owner
+   review, 2026-12-05, decision 3). Two instances of one template can both be entry points with
+   the oracle name `Send`; the instance name keeps them apart in SMT names, run directories and
+   report rows. `--oracle` accepts the short `Send` when it is unique in the check. This replaces
+   the `AmbiguousEntryPoint` error of story 41. A hop's exports keep their names.
 
 Rejected:
+
+- **Stop with `AmbiguousEntryPoint`** (story 41) when two entry points share an oracle name: it
+  stops a valid project. **Siccegge's `<oracle>--<instance index>`**: the index is a position
+  that the `.comp.ssp` file does not show, and it changes when an instance is added.
 
 - **Check it on all oracles of the big game, like a game invariant.** That is sound, because the
   body reads only subgame state. But the debugger would walk oracles that `prove` does not check

@@ -4,7 +4,7 @@
 **Branch:** `amir/easycrypt-export`
 **Decisions:** owner's grilling session of 2026-12-04, Questions 1 to 13. ADRs 0026 to 0030.
 **Effort:** L.
-**Status:** Stories 37 to 44 are done. Open: the sequential viewer has no randomness-mapping anchors yet (ADR 0030 point 2; the sequential trace has no mapping-pair data), and the owner decisions listed in the reports of stories 40 to 44.
+**Status:** Done. The open owner decisions were settled on 2026-12-05; the follow-up work is in `epic-invariants-once-and-one-frame-shape.md` (stories 45 to 49).
 
 ---
 

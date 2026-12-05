@@ -143,6 +143,11 @@ left path #3:
 | 42 | No braces around an inlined call in the debugger listing (ADR 0030) | `42-no-braces-around-an-inlined-call.md` | — |
 | 43 | The pane manager: tree, two programs and a helper dock (ADR 0030) | `43-the-pane-manager.md` | — |
 | 44 | The two programs scroll together through anchors (ADR 0030) | `44-linked-scrolling.md` | 43 |
+| 45 | Plain `--game C` checks every invariant of `C` (ADR 0029) | `45-plain-game-checks-every-invariant.md` | — |
+| 46 | An equivalence assumes the invariants; a theorem run checks them first (ADR 0031) | `46-a-gamehop-assumes-the-invariants.md` | 45 |
+| 47 | Subgame entry points are named `<instance>.<oracle>` (ADR 0028) | `47-subgame-entry-point-names.md` | — |
+| 48 | Every inlined frame has a closing line in both listings (ADR 0030) | `48-one-frame-shape.md` | — |
+| 49 | Viewer clean-up: shared code, no sequential link, a browser test (ADR 0030) | `49-viewer-clean-up.md` | — |
 
 Stories 01, 02 and 04 are independent and may be done in any order (or in parallel). Stories 08
 and 09 are independent of each other; whichever lands second wires a one-way hook (see `09` §3.6).
@@ -161,6 +166,11 @@ Stories 30–33 give `domino prove` and `domino debug` the one-sided checks of a
 Stories 37–44 (epic `epic-type-parameters-and-subgames-in-the-debugger.md`, grilling of
 2026-12-04, ADRs 0026–0030) bring the type parameters and the subgame invariants of
 `keks/ty-params` into this branch and make the viewer simpler. Story 37 goes first.
+
+Stories 45–49 (epic `epic-invariants-once-and-one-frame-shape.md`, owner review of 2026-12-05,
+ADR 0031 and changes to ADRs 0028–0030) prove the invariants once for each composition and let
+the equivalences assume them, give inlined frames one shape and clean up the viewer. 45 goes
+before 46.
 
 After story 41 (ADR 0029), the one-sided flags are the same in `domino prove` and `domino debug`
 (`src/game_invariant/scope.rs` resolves them for both):
