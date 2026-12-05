@@ -1,0 +1,9 @@
+composition Empty {
+    instance o = One {}
+
+    compose {
+        adversary: {
+            Get: o,
+        },
+    }
+}

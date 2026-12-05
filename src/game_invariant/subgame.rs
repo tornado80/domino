@@ -8,12 +8,12 @@
 //! calls of the other instances into it. A game invariant is the subgame invariant of the whole
 //! composition: its entry points are the exports.
 //!
-//! `domino prove --game C` and `domino debug --game C` both read [`checks`], so they walk the
-//! same oracles for each claim.
+//! `domino prove --game C` and `domino debug --game C` both read [`composition_checks`], so
+//! they walk the same oracles for each claim.
 
 use super::error::{Error, Result};
 use crate::package::{Composition, Export};
-use crate::theorem::ResolvedClaim;
+use crate::theorem::{ClaimKind, InvariantSide, ResolvedClaim};
 use crate::writers::smt::contexts::EquivalenceContext;
 
 /// The entry points of the subgame of `packages` (instance names) in `comp`.
@@ -110,6 +110,43 @@ pub(crate) fn checks(
         }
     });
     whole.into_iter().chain(subgames).collect()
+}
+
+/// The checks of plain `--game C` for `selected` (game, subgame and package-invariant claims
+/// of `eqctx`, the context of `comp`): the [`checks`] of the game and subgame claims, then one
+/// [`instance_check`] for each instance of `comp` with a selected package invariant, in
+/// composition order (ADR 0029 point 6). A check with no claim is left out.
+pub(crate) fn composition_checks(
+    eqctx: &EquivalenceContext<'_>,
+    comp: &Composition,
+    selected: Vec<ResolvedClaim>,
+) -> Vec<Check> {
+    let instance_of = |claim: &ResolvedClaim| {
+        let package = claim.kind()
+            == ClaimKind::PackageInvariant {
+                side: InvariantSide::Left,
+            };
+        package
+            .then(|| eqctx.left_invariant_declaration(claim.name()))
+            .flatten()
+            .and_then(|(_, instance)| instance.map(str::to_string))
+    };
+    let (package, game): (Vec<_>, Vec<_>) = selected
+        .into_iter()
+        .map(|claim| (instance_of(&claim), claim))
+        .partition(|(instance, _)| instance.is_some());
+    let mut out = checks(eqctx, comp, game.into_iter().map(|(_, c)| c).collect());
+    for inst in &comp.pkgs {
+        let claims: Vec<ResolvedClaim> = package
+            .iter()
+            .filter(|(instance, _)| instance.as_deref() == Some(inst.name.as_str()))
+            .map(|(_, claim)| claim.clone())
+            .collect();
+        if !claims.is_empty() {
+            out.push(instance_check(comp, &inst.name, claims));
+        }
+    }
+    out
 }
 
 /// The check of the package invariants `claims` of package instance `instance` of `comp`: on

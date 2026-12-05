@@ -307,10 +307,18 @@ fn one_sided_scope<P: project::Project>(
 }
 
 /// Best-effort Ctrl-C handling, from here on: the first press sets the returned flag and prints
-/// `first`, a second press exits immediately with 130. If a handler is already installed the
-/// run just is not interruptible — not fatal.
+/// `first`, a second press exits immediately with 130. A later call gives the same flag (one
+/// handler for each process, so each group of `debug --game C` sees the press). If a handler
+/// of another owner is already installed the run just is not interruptible — not fatal.
 #[cfg(feature = "cvc5-lib")]
 fn stop_on_ctrl_c(first: &'static str) -> std::sync::Arc<std::sync::atomic::AtomicBool> {
+    static STOP: std::sync::OnceLock<std::sync::Arc<std::sync::atomic::AtomicBool>> =
+        std::sync::OnceLock::new();
+    STOP.get_or_init(|| install_ctrl_c(first)).clone()
+}
+
+#[cfg(feature = "cvc5-lib")]
+fn install_ctrl_c(first: &'static str) -> std::sync::Arc<std::sync::atomic::AtomicBool> {
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::sync::Arc;
 
@@ -635,9 +643,11 @@ fn smt_out_of(arg: SmtOutArg) -> sspverif::debug::smtout::SmtOut {
     }
 }
 
-/// `domino debug --game C [--package inst]` (symbolic-execution stories 32, 41): one-sided
+/// `domino debug --game C [--package inst]` (symbolic-execution stories 32, 41, 45): one-sided
 /// execution of each oracle that the scope checks (or of `--oracle`) on the Domino listing,
-/// into `<root>/!game!/<C>/`, or `<root>/!game!/<C>!<inst>/` with an instance.
+/// into `<root>/!game!/<C>/`, and the runs of an instance into `<root>/!game!/<C>!<inst>/`.
+/// The runs of one scope directory are one group with one index. A failed group does not stop
+/// the next one; the result is not verified when one group failed.
 #[cfg(feature = "cvc5-lib")]
 fn debug_game<P: project::Project>(
     d: &Debug,
@@ -656,23 +666,35 @@ fn debug_game<P: project::Project>(
     if let Some(line) = sspverif::game_invariant::induction_note(scope, d.claim.as_deref()) {
         println!("{line}");
     }
-    let level = Level::Game {
-        composition: scope.key(),
-    };
-    let owner = StateOwner::Composition(scope.key());
-    debug_free(d, root, &owner, &runs, &level, |game_run, run| {
-        run_game_command(
-            project,
-            scope,
-            &game_run.oracle,
-            game_run.claim.as_deref(),
-            run.opts,
-            run.backend,
-            root,
-            run.observer,
-            Some(run.stop),
-        )
-    })
+    let mut not_verified = false;
+    for group in runs.chunk_by(|a, b| a.scope == b.scope) {
+        let key = group[0].scope.key();
+        let level = Level::Game {
+            composition: key.clone(),
+        };
+        let owner = StateOwner::Composition(key);
+        let result = debug_free(d, root, &owner, group, &level, |game_run, run| {
+            run_game_command(
+                project,
+                &game_run.scope,
+                &game_run.oracle,
+                game_run.claim.as_deref(),
+                run.opts,
+                run.backend,
+                root,
+                run.observer,
+                Some(run.stop),
+            )
+        });
+        match result {
+            Err(Error::DebugNotVerified(_)) => not_verified = true,
+            other => other?,
+        }
+    }
+    if not_verified {
+        return Err(DebugNotVerified.into());
+    }
+    Ok(())
 }
 
 /// `domino debug --package P` (symbolic-execution story 33): one-sided execution of each oracle

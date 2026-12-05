@@ -17,10 +17,11 @@ pub enum Error {
         known_compositions: Vec<String>,
     },
 
-    #[error("composition `{composition}` has no game invariant")]
+    #[error("composition `{composition}` has no invariant to check here")]
     #[diagnostic(help(
-        "its package invariants are proved with `--package`. To give it a game invariant, add \
-         an `invariant: [ ./path/to/file.smt2 ]` entry to the composition."
+        "`--game C` checks the game and subgame invariants of the composition and the package \
+         invariants of its instances. Add an `invariant: [ ./path/to/file.smt2 ]` entry to the \
+         composition, or to the package of one of its instances."
     ))]
     NoGameInvariant { composition: String },
 
@@ -66,6 +67,17 @@ pub enum Error {
         composition: String,
         oracle: String,
         instances: Vec<String>,
+    },
+
+    #[error("`{claim}` names invariants of more than one check of composition `{composition}`")]
+    #[diagnostic(help(
+        "debug runs one check for each claim. Give one of the full names: {}",
+        .full_names.join(", ")
+    ))]
+    AmbiguousClaim {
+        composition: String,
+        claim: String,
+        full_names: Vec<String>,
     },
 
     #[error("`{claim}` is the full name of an invariant of composition `{composition}`")]

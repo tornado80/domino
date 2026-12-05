@@ -39,18 +39,25 @@ use crate::writers::smt::contexts::EquivalenceContext;
 /// One run of `domino debug --game C`: an oracle that a check walks, and the claim of the run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GameRun {
+    /// The scope of the run: `C`, or `C!<instance>` for a package-invariant check. It names the
+    /// run directory and is the scope to give [`run_game_command`].
+    pub scope: GameScope,
     /// An export of `C`, or an entry point of a subgame.
     pub oracle: String,
-    /// `--claim`; for the entry point of a subgame, the subgame invariant.
+    /// The full claim name to give [`run_game_command`]: of the claim that `--claim` selects,
+    /// or for the entry point of a subgame, of the subgame invariant; `None` for an all-claim
+    /// run. A full name selects one claim, also when two kinds share a short name. The run
+    /// directory has the short name.
     pub claim: Option<String>,
 }
 
 /// The runs of `domino debug --game C [--package inst] [--oracle O] [--claim N]`: the oracles
 /// that `domino prove` checks for the same scope and claims ([`scope_checks`], ADR 0028,
 /// 0029). First each export of `C` for the game invariants, then each entry point of each
-/// subgame invariant, with the subgame invariant as its claim; or, with an instance, each
-/// entry point of its one-package subgame. `--claim` takes the short or the full name; the run
-/// has the short name. `--oracle` keeps the runs of `O`.
+/// subgame invariant, with the subgame invariant as its claim, then each entry point of the
+/// one-package subgame of each instance with a package invariant, in the scope of that
+/// instance; or, with an instance, only the entry points of its one-package subgame.
+/// `--claim` takes the short or the full name. `--oracle` keeps the runs of `O`.
 ///
 /// Errors: [`GameError::UnknownComposition`], the errors of [`scope_checks`] and
 /// [`GameError::UnknownOracle`] (it lists the exports of `C`), as for `domino prove --game C`.
@@ -61,16 +68,22 @@ pub fn game_runs<P: Project>(
     claim: Option<&str>,
 ) -> Result<Vec<GameRun>, DebugError> {
     let (comp, scoped) = selected_checks(project, scope, claim)?;
-    let claim = scoped.claim.as_deref();
+    let narrowed = scoped.claim.is_some();
     let runs: Vec<GameRun> = scoped
         .checks
         .iter()
         .flat_map(|check| {
-            let claim = match &check.kind {
-                CheckKind::Subgame(invariant) => Some(invariant.clone()),
-                CheckKind::Game | CheckKind::Instance(_) => claim.map(str::to_string),
+            let (run_scope, one) = match &check.kind {
+                CheckKind::Subgame(_) => (scope.clone(), true),
+                CheckKind::Game => (scope.clone(), narrowed),
+                CheckKind::Instance(instance) => {
+                    (GameScope::new(&scope.composition, Some(instance)), narrowed)
+                }
             };
+            // narrowed by an exact name, a check has one claim
+            let claim = one.then(|| check.claims[0].name().to_string());
             check.comp.exports.iter().map(move |export| GameRun {
+                scope: run_scope.clone(),
                 oracle: export.name().to_string(),
                 claim: claim.clone(),
             })
@@ -114,8 +127,10 @@ fn no_game_invariant(composition: &str) -> DebugError {
 
 /// Run one-sided execution of `oracle` of composition `composition` on the Domino listing, and
 /// write its artifacts and result record into [`game_run_dir`] under `root`. With no `claim`,
-/// the run checks the game invariants on an export of `C`. With `claim`, it checks only the
-/// invariant of that exact declared name; for a subgame invariant, `oracle` is an entry point
+/// the run checks the game invariants on an export of `C` (with an instance in `scope`: the
+/// package invariants of that instance). With `claim` (the exact short or full name), it
+/// checks only that invariant, and the run directory has its short name; for a subgame or
+/// package invariant, `oracle` is an entry point
 /// of its subgame and the tree is the subgame tree: the entry oracle with the subgame below it
 /// inlined ([`GameRun`]).
 ///
@@ -142,7 +157,9 @@ where
 {
     let started = Instant::now();
     let composition = scope.composition.as_str();
-    let check = game_check(project, scope, claim)?;
+    let (check, short) = game_check(project, scope, claim)?;
+    // the short name of the claim names the run directory and the record
+    let claim = short.as_deref();
     check_export(&check.comp, oracle).map_err(Box::new)?;
     let (theorem, eq) = composition_theorem(&check.comp);
     let (theorem_eq, auxs_eq) = EquivalenceTransform.transform_theorem(&theorem)?;
@@ -179,24 +196,28 @@ where
     Ok(run)
 }
 
-/// The check of a run with claim `claim`: the check of the subgame invariant `claim`, the
-/// check of the game invariants (all of them, or `claim`), or the check of the instance of
-/// `scope`. With no claim and no instance, a composition that has only subgame invariants has
-/// no such check: [`GameError::NoGameInvariant`].
+/// The check of a run with claim `claim`, and the short name of the claim: the one check that
+/// has `claim` (a game, subgame or package invariant), or with no claim the check of the
+/// instance of `scope`, or else of the game invariants. With no claim and no instance, a
+/// composition with no game invariant has no such check: [`GameError::NoGameInvariant`].
 ///
 /// Errors: as [`run_game_command`], except the oracle.
 fn game_check<P: Project>(
     project: &P,
     scope: &GameScope,
     claim: Option<&str>,
-) -> Result<Check, DebugError> {
+) -> Result<(Check, Option<String>), DebugError> {
     let (_, scoped) = selected_checks(project, scope, claim)?;
-    scoped
+    let short = scoped.claim;
+    let check = scoped
         .checks
         .into_iter()
         .next()
-        .filter(|check| claim.is_some() || !matches!(check.kind, CheckKind::Subgame(_)))
-        .ok_or_else(|| no_game_invariant(&scope.composition))
+        .filter(|check| {
+            claim.is_some() || scope.instance.is_some() || check.kind == CheckKind::Game
+        })
+        .ok_or_else(|| no_game_invariant(&scope.composition))?;
+    Ok((check, short))
 }
 
 /// The line that names the package invariants which `domino debug --game C` assumes, as
@@ -384,7 +405,8 @@ mod tests {
         assert!(record.contains("\"composition\": \"S\""), "{record}");
         assert!(record.contains("\"listing\": \"domino\""), "{record}");
 
-        let run = game_run(&project, Some("main"), root.path());
+        // `main` is also a package invariant of `p`: the full name selects the game invariant
+        let run = game_run(&project, Some(GAME), root.path());
         assert!(root.path().join("!game!/S/O/main/index.html").exists());
         let summary =
             std::fs::read_to_string(root.path().join("!game!/S/O/main/summary.txt")).unwrap();
@@ -414,6 +436,7 @@ mod tests {
         let DebugError::NoInvariantMatches(err) = err else {
             panic!("{err}");
         };
+        // `main` is the name of the game invariant and of the package invariant of `p`
         assert_eq!(err.declared_names, ["main"]);
     }
 
@@ -433,10 +456,18 @@ mod tests {
         ));
         assert_eq!(
             game_runs(&project, &GameScope::new("S", None), None, None).unwrap(),
-            [GameRun {
-                oracle: "O".to_string(),
-                claim: None
-            }]
+            [
+                GameRun {
+                    scope: GameScope::new("S", None),
+                    oracle: "O".to_string(),
+                    claim: None
+                },
+                GameRun {
+                    scope: GameScope::new("S", Some("p")),
+                    oracle: "O".to_string(),
+                    claim: None
+                }
+            ]
         );
     }
 
@@ -500,6 +531,35 @@ mod tests {
             .collect()
     }
 
+    /// Story SE 45: plain `--game G` also runs the package invariants of each instance, in the
+    /// scope of that instance (`!game!/G!p/`).
+    #[test]
+    fn plain_game_runs_the_package_invariants_in_the_scope_of_their_instance() {
+        let project = project_in("testdata/game-package");
+        let runs = game_runs(&project, &GameScope::new("G", None), None, None).unwrap();
+        let scopes: Vec<(String, &str)> = runs
+            .iter()
+            .map(|r| (r.scope.key(), r.oracle.as_str()))
+            .collect();
+        assert_eq!(
+            scopes,
+            [("G".to_string(), "Step"), ("G!p".to_string(), "Step")]
+        );
+        let full = "package-invariant!nonneg!G-p!";
+        let one = game_runs(&project, &GameScope::new("G", None), None, Some(full)).unwrap();
+        assert_eq!(
+            one,
+            [GameRun {
+                scope: GameScope::new("G", Some("p")),
+                oracle: "Step".to_string(),
+                claim: Some(full.to_string()),
+            }]
+        );
+    }
+
+    const WONE: &str = "subgame-invariant!wone!G!b!";
+    const SMALL: &str = "subgame-invariant!small!G!b-c!";
+
     #[test]
     fn the_debugger_walks_the_entry_points_of_each_subgame() {
         let project = project_in("testdata/subgame");
@@ -509,10 +569,10 @@ mod tests {
             [
                 ("Run", None),
                 ("Poke", None),
-                ("Step", Some("wone")),
-                ("Set", Some("wone")),
-                ("Step", Some("small")),
-                ("Set", Some("small")),
+                ("Step", Some(WONE)),
+                ("Set", Some(WONE)),
+                ("Step", Some(SMALL)),
+                ("Set", Some(SMALL)),
             ]
         );
         let set = game_runs(
@@ -522,7 +582,7 @@ mod tests {
             Some("small"),
         )
         .unwrap();
-        assert_eq!(runs_of(&set), [("Set", Some("small"))]);
+        assert_eq!(runs_of(&set), [("Set", Some(SMALL))]);
         // an entry point is not an export: the game invariants are not checked on it
         let err = run_game_command(
             &project,

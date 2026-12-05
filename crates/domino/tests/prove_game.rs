@@ -104,13 +104,18 @@ fn the_report_names_the_assumed_package_invariants() {
     );
 }
 
+/// Story SE 45: `Bare` has no game invariant, but its instance `x` has package invariants, so
+/// plain `--game Bare` checks them. A composition with no invariant at all gives the hint.
 #[test]
-fn a_composition_with_no_game_invariant_gives_the_hint() {
-    let out = prove(SAME_NAME, &["--game", "Bare"]);
-    let text = text(&out);
+fn a_composition_with_no_invariant_gives_the_hint() {
+    let bare = text(&prove(SAME_NAME, &["--game", "Bare"]));
+    assert!(!bare.contains("has no invariant"), "{bare}");
+    let out = prove("testdata/game-package-clash", &["--game", "Empty"]);
+    let text = words(&out);
     assert!(!out.status.success());
     assert!(
-        text.contains("composition `Bare` has no game invariant") && text.contains("--package"),
+        text.contains("composition `Empty` has no invariant to check here")
+            && text.contains("package of one of its instances"),
         "{text}"
     );
 }
@@ -239,4 +244,41 @@ fn a_wrong_instance_and_a_wrong_claim_list_the_names() {
         &["--game", "G", "--package", "p", "--claim", "nope"],
     );
     assert!(words(&out).contains("are: nonneg, small"), "{}", text(&out));
+}
+
+/// Story SE 45 (ADR 0029 point 6): plain `--game G` proves the package invariants of each
+/// instance too, and it is no narrowed run.
+#[test]
+fn plain_game_proves_every_invariant_and_writes_no_narrowed_run_line() {
+    let out = prove(GAME_PACKAGE, &["--game", "G"]);
+    let text = text(&out);
+    assert!(out.status.success(), "{text}");
+    assert!(
+        !text.contains("the induction is complete only when"),
+        "{text}"
+    );
+}
+
+#[test]
+fn plain_game_finds_a_package_invariant_by_its_full_and_short_name() {
+    for claim in [NONNEG, "nonneg"] {
+        let out = prove(GAME_PACKAGE, &["--game", "G", "--claim", claim]);
+        let text = text(&out);
+        assert!(out.status.success(), "{claim}: {text}");
+        assert!(
+            text.contains("the induction is complete only when"),
+            "{text}"
+        );
+    }
+}
+
+/// In `testdata/game-package-clash`, `nonneg` is a game invariant and a package invariant of
+/// `p`: the prove wildcard selects both.
+#[test]
+fn a_short_name_of_two_kinds_proves_both() {
+    let out = prove(
+        "testdata/game-package-clash",
+        &["--game", "G", "--claim", "nonneg"],
+    );
+    assert!(out.status.success(), "{}", text(&out));
 }

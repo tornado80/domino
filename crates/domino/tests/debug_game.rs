@@ -100,7 +100,11 @@ mod runs {
     #[test]
     fn claim_selects_the_run_directory_and_out_moves_the_root() {
         let project = copy_of(&se25());
-        let out = debug_in(project.path(), &["--game", "S", "--claim", "main"]);
+        // `main` is also a package invariant of `p`: the full name selects the game invariant
+        let out = debug_in(
+            project.path(),
+            &["--game", "S", "--claim", "game-invariant!main!S!"],
+        );
         assert!(!out.status.success(), "main fails on x < 0");
         assert!(project
             .path()
@@ -136,6 +140,48 @@ mod runs {
         );
         assert!(out.status.success(), "{}", text(&out));
         assert!(dir.join("nonneg/index.html").exists(), "{}", text(&out));
+    }
+
+    /// Story SE 45: plain `--game G` also runs the package invariants of `p`, under
+    /// `!game!/G!p/`, and `--game G --claim <full name>` finds one of them.
+    #[test]
+    fn plain_game_runs_the_instances_into_their_own_game_directories() {
+        let project =
+            copy_of(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/game-package"));
+        let out = debug_in(project.path(), &["--game", "G"]);
+        let debug = project.path().join("_build/debug/!game!");
+        assert!(out.status.success(), "{}", text(&out));
+        assert!(!text(&out).contains("the induction is complete only when"));
+        for dir in ["G/Step", "G!p/Step"] {
+            assert!(
+                debug.join(dir).join("!all-claims!/index.html").exists(),
+                "{dir}: {}",
+                text(&out)
+            );
+        }
+        let out = debug_in(
+            project.path(),
+            &["--game", "G", "--claim", "package-invariant!nonneg!G-p!"],
+        );
+        assert!(out.status.success(), "{}", text(&out));
+        assert!(text(&out).contains("the induction is complete only when"));
+        assert!(debug.join("G!p/Step/nonneg/index.html").exists());
+    }
+
+    #[test]
+    fn a_short_name_of_two_kinds_is_an_error_that_lists_the_full_names() {
+        let project = copy_of(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/game-package-clash"),
+        );
+        let out = debug_in(project.path(), &["--game", "G", "--claim", "nonneg"]);
+        assert!(!out.status.success());
+        // miette breaks long lines: compare with no white space
+        let text: String = text(&out).split_whitespace().collect();
+        assert!(
+            text.contains("game-invariant!nonneg!G!")
+                && text.contains("package-invariant!nonneg!G-p!"),
+            "{text}"
+        );
     }
 
     #[test]

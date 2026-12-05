@@ -93,7 +93,7 @@ pub(crate) struct ScopedClaim {
 /// The claims of `owner` whose short name or full claim name matches `pattern`, in their
 /// order; all of them with no pattern.
 ///
-/// Errors: [`NoInvariantMatches`] when no claim matches; its help lists the short names.
+/// Errors: [`NoInvariantMatches`] when no claim matches; its help lists each short name once.
 pub(crate) fn select_scoped(
     claims: Vec<ScopedClaim>,
     pattern: Option<&str>,
@@ -103,7 +103,12 @@ pub(crate) fn select_scoped(
     let Some(pattern) = pattern else {
         return Ok(claims);
     };
-    let declared_names = claims.iter().map(|c| c.short.clone()).collect();
+    let mut declared_names: Vec<String> = Vec::new();
+    for claim in &claims {
+        if !declared_names.contains(&claim.short) {
+            declared_names.push(claim.short.clone());
+        }
+    }
     let selected: Vec<ScopedClaim> = claims
         .into_iter()
         .filter(|c| how.matches(pattern, &c.short) || how.matches(pattern, c.claim.name()))

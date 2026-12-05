@@ -378,10 +378,12 @@ pub(crate) struct Debug {
     pub(crate) theorem: Option<String>,
     /// One-sided execution of each oracle of this composition (as in `games/C.comp.ssp`; not a
     /// game instance) on the Domino listing, with its parameters free. Needs no theorem. Checks
-    /// the game invariants on the exports and each subgame invariant on the entry points of its
-    /// subgame; with `--package <instance>`, the package invariants of that instance of `C` on
-    /// the entry points of its one-package subgame (imports inlined). Assumes every invariant of
-    /// `C` on the old state. The start check is `domino prove --game C --invariant-start`.
+    /// every invariant of `C`: the game invariants on the exports, each subgame invariant on the
+    /// entry points of its subgame, and the package invariants of each instance on the entry
+    /// points of its one-package subgame (imports inlined; runs under `!game!/C!<instance>/`).
+    /// With `--package <instance>`: only the package invariants of that instance. Assumes every
+    /// invariant of `C` on the old state. The start check is
+    /// `domino prove --game C --invariant-start`.
     #[clap(long, conflicts_with_all = [
         "theorem",
         "gamehop",
@@ -532,10 +534,11 @@ pub(crate) struct Prove {
     /// (see `--game`).
     #[clap(long, conflicts_with = "injective_randmap")]
     pub(crate) package: Option<String>,
-    /// Only prove the game invariants of this composition (as in `games/C.comp.ssp`; not a
-    /// game instance), for every value of its parameters, and each subgame invariant on the
-    /// entry points of its subgame. With `--package <instance>`: only the package invariants of
-    /// that instance, on the entry points of its one-package subgame (imports inlined). Needs no
+    /// Only prove the invariants of this composition (as in `games/C.comp.ssp`; not a game
+    /// instance), for every value of its parameters: the game invariants on the exports, each
+    /// subgame invariant on the entry points of its subgame, and the package invariants of each
+    /// instance on the entry points of its one-package subgame (imports inlined). With
+    /// `--package <instance>`: only the package invariants of that instance. Needs no
     /// theorem. Assumes every invariant of `C` on the old state. Plain `domino prove` does not
     /// run this check.
     #[clap(long, conflicts_with = "injective_randmap")]

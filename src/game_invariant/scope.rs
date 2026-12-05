@@ -7,7 +7,7 @@
 //! | Flags | Scope |
 //! |---|---|
 //! | `--package P` | [`OneSided::Template`]: template `P`, open calls |
-//! | `--game C` | [`OneSided::Game`]: the game and subgame invariants of `C` |
+//! | `--game C` | [`OneSided::Game`]: every invariant of `C` (game, subgame, package) |
 //! | `--game C --package inst` | [`OneSided::Game`]: the package invariants of instance `inst` |
 //! | `--claim <full name>` alone | [`OneSided::Game`] of the composition that has that claim |
 //!
@@ -23,7 +23,7 @@ use crate::writers::smt::contexts::EquivalenceContext;
 
 use super::error::{Error, Result};
 use super::free::{claims, composition_theorem, package_claims};
-use super::subgame::{checks, instance_check, unique_entry_points, Check};
+use super::subgame::{composition_checks, instance_check, unique_entry_points, Check};
 
 /// A `--game` scope: composition `C`, and with `--package`, one package instance of `C`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -119,12 +119,15 @@ pub(crate) struct Scoped {
 
 /// The checks of `scope` (`eqctx` is the free context of `comp`) for the claims that `claim`
 /// selects, compared by `how` with the short and the full name of each claim. A game scope
-/// gives [`checks`]; an instance scope gives one [`instance_check`].
+/// gives [`composition_checks`] (game, subgames, then each instance with a package invariant);
+/// an instance scope gives one [`instance_check`]. With [`ClaimMatch::Wildcard`] a pattern may
+/// select claims of more than one check; with [`ClaimMatch::Exact`] (debug) it may not.
 ///
-/// Errors: [`Error::NoGameInvariant`], [`Error::UnknownInstance`] (its help lists the instances
-/// with their templates), [`Error::NoPackageInvariant`], [`Error::NoInvariantMatches`] (its
-/// help lists the short names in scope) and [`Error::AmbiguousEntryPoint`]. All come before
-/// any solver work.
+/// Errors: [`Error::NoGameInvariant`] (no invariant in scope), [`Error::UnknownInstance`] (its
+/// help lists the instances with their templates), [`Error::NoPackageInvariant`],
+/// [`Error::NoInvariantMatches`] (its help lists the short names in scope),
+/// [`Error::AmbiguousClaim`] (exact match, claims of two checks; its help lists the full names)
+/// and [`Error::AmbiguousEntryPoint`]. All come before any solver work.
 pub(crate) fn scope_checks(
     eqctx: &EquivalenceContext<'_>,
     comp: &Composition,
@@ -134,7 +137,7 @@ pub(crate) fn scope_checks(
 ) -> Result<Scoped> {
     let owner = scope.key();
     let all = match scope.instance.as_deref() {
-        None => claims(eqctx),
+        None => every_claim(eqctx, comp),
         Some(instance) => instance_claims(eqctx, comp, instance)?,
     };
     if all.is_empty() {
@@ -145,14 +148,34 @@ pub(crate) fn scope_checks(
     let selected = select_scoped(scoped(eqctx, all), claim, &owner, how)?;
     let short = claim.map(|_| selected[0].short.clone());
     let checks = match scope.instance.as_deref() {
-        None => checks(eqctx, comp, unscoped(selected)),
+        None => composition_checks(eqctx, comp, unscoped(selected)),
         Some(instance) => vec![instance_check(comp, instance, unscoped(selected))],
     };
+    if let (Some(claim), ClaimMatch::Exact, true) = (claim, how, checks.len() > 1) {
+        return Err(Error::AmbiguousClaim {
+            composition: comp.name.clone(),
+            claim: claim.to_string(),
+            full_names: checks
+                .iter()
+                .flat_map(|c| c.claims.iter().map(|c| c.name().to_string()))
+                .collect(),
+        });
+    }
     checks.iter().try_for_each(unique_entry_points)?;
     Ok(Scoped {
         checks,
         claim: short,
     })
+}
+
+/// The claims of plain `--game C`: the game and subgame invariants, then the package
+/// invariants of each instance of `comp`, in composition order.
+fn every_claim(eqctx: &EquivalenceContext<'_>, comp: &Composition) -> Vec<ResolvedClaim> {
+    let mut all = claims(eqctx);
+    for inst in &comp.pkgs {
+        all.extend(package_claims(eqctx, &inst.name));
+    }
+    all
 }
 
 /// The package-invariant claims of instance `instance` of `comp`.
@@ -205,14 +228,13 @@ fn unscoped(claims: Vec<ScopedClaim>) -> Vec<ResolvedClaim> {
 
 /// The report line of a run that checks only a part of the invariants of `C` (an instance
 /// scope or `--claim`): the induction is complete only when every invariant of `C` is
-/// checked. `None` for a run of all game and subgame invariants with no `--claim`.
+/// checked. `None` for plain `--game C`, which checks every invariant of `C`.
 pub fn induction_note(scope: &GameScope, claim: Option<&str>) -> Option<String> {
     (scope.instance.is_some() || claim.is_some()).then(|| {
         format!(
             "this run checks a part of the invariants of {0} and assumes all of them: the \
              induction is complete only when every invariant of {0} is checked (domino prove \
-             --game {0}, and --game {0} --package <instance> for each instance with a package \
-             invariant)",
+             --game {0})",
             scope.composition
         )
     })
@@ -280,6 +302,67 @@ mod tests {
             claim_names(&scoped),
             [NONNEG, "package-invariant!small!G-p!"]
         );
+    }
+
+    fn game_scope(dir: &str, claim: Option<&str>, how: ClaimMatch) -> Result<Scoped> {
+        with_context(dir, |eqctx, comp| {
+            scope_checks(eqctx, comp, &GameScope::new("G", None), claim, how)
+        })
+    }
+
+    fn kinds(scoped: &Scoped) -> Vec<CheckKind> {
+        scoped.checks.iter().map(|c| c.kind.clone()).collect()
+    }
+
+    #[test]
+    fn a_plain_game_scope_checks_the_package_invariants_of_each_instance() {
+        let scoped = game_scope("testdata/game-package", None, ClaimMatch::Wildcard).unwrap();
+        assert_eq!(
+            kinds(&scoped),
+            [CheckKind::Game, CheckKind::Instance("p".to_string())]
+        );
+        assert_eq!(
+            claim_names(&scoped),
+            [
+                "game-invariant!calls!G!",
+                NONNEG,
+                "package-invariant!small!G-p!"
+            ]
+        );
+        let entries: Vec<&str> = scoped.checks[1]
+            .comp
+            .exports
+            .iter()
+            .map(|e| e.name())
+            .collect();
+        assert_eq!(entries, ["Step"]);
+    }
+
+    #[test]
+    fn a_plain_game_scope_finds_a_package_invariant_by_its_short_and_full_name() {
+        for (claim, how) in [
+            (NONNEG, ClaimMatch::Exact),
+            ("nonneg", ClaimMatch::Exact),
+            (NONNEG, ClaimMatch::Wildcard),
+        ] {
+            let scoped = game_scope("testdata/game-package", Some(claim), how).unwrap();
+            assert_eq!(kinds(&scoped), [CheckKind::Instance("p".to_string())]);
+            assert_eq!(claim_names(&scoped), [NONNEG]);
+            assert_eq!(scoped.claim.as_deref(), Some("nonneg"));
+        }
+    }
+
+    #[test]
+    fn a_short_name_of_two_kinds_selects_both_in_prove_and_is_an_error_in_debug() {
+        const CLASH: &str = "testdata/game-package-clash";
+        let both = game_scope(CLASH, Some("nonneg"), ClaimMatch::Wildcard).unwrap();
+        assert_eq!(claim_names(&both), ["game-invariant!nonneg!G!", NONNEG]);
+        let Err(Error::AmbiguousClaim { full_names, .. }) =
+            game_scope(CLASH, Some("nonneg"), ClaimMatch::Exact)
+        else {
+            panic!("an exact short name of two checks is an error");
+        };
+        assert_eq!(full_names, ["game-invariant!nonneg!G!", NONNEG]);
     }
 
     #[test]

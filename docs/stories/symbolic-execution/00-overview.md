@@ -178,14 +178,16 @@ After story 41 (ADR 0029), the one-sided flags are the same in `domino prove` an
 | Flags | Check | Assumes on the old state |
 |---|---|---|
 | `--package P` | template `P`, each import call an open call | only `P`'s own invariants |
-| `--game C` | game invariants on the exports, each subgame invariant on its entry points | every invariant of `C`, and `no-abort` |
+| `--game C` | game invariants on the exports, each subgame invariant on its entry points, the package invariants of each instance as with `--package inst` (story 45) | every invariant of `C`, and `no-abort` |
 | `--game C --package inst` | package invariants of instance `inst`, on the entry points of its one-package subgame (imports inlined) | every invariant of `C`, and `no-abort` |
 | `--claim n` | only `n`: the short (declared) name, or the full name that `prove` prints | as above |
 
 A full name alone (no `--game`, `--package`, `--theorem`) selects the composition that has it.
 With `--package P` alone, a full name is an error that says to add `--game`. A run that checks a
 part of the invariants of `C` says that the induction is complete only when every invariant of
-`C` is checked. The debug runs of `--game C --package inst` are under `!game!/C!inst/`. The
+`C` is checked. The debug runs of an instance (plain `--game C` or `--game C --package inst`) are under
+`!game!/C!inst/`. A short `--claim` name that matches invariants of two checks selects both in
+`prove` (wildcard) and is an error that lists the full names in `debug`. The
 EasyCrypt commands do not change.
 
 ## 6. Working agreement (important)

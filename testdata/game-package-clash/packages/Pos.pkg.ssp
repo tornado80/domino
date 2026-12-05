@@ -1,0 +1,18 @@
+package Pos {
+    invariant: [ ./packages/Pos.smt2 ]
+
+    state {
+        w: Integer,
+    }
+
+    import oracles {
+        Get() -> Integer,
+    }
+
+    /* keeps `w >= 0` only because `Get` returns 1 in the composition */
+    oracle Step() -> Integer {
+        y <- invoke Get();
+        w <- y;
+        return y;
+    }
+}
