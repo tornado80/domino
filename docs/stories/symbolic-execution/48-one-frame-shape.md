@@ -34,11 +34,11 @@
 
 ## 2. Tests first
 
-- [ ] A call without an early return ends with `end_<Inst>_<Oracle>:` in the Domino listing.
-- [ ] The closing line is visited on return in both listings (existing tests, adapted).
-- [ ] EasyCrypt goldens unchanged; lockstep fingerprint unchanged.
+- [x] A call without an early return ends with `end_<Inst>_<Oracle>:` in the Domino listing.
+- [x] The closing line is visited on return in both listings (existing tests, adapted).
+- [x] EasyCrypt goldens unchanged; lockstep fingerprint unchanged.
 
 ## 3. Acceptance
 
-- [ ] All touched tests green (filtered, capped, skip 4WHS and yao; list a filter first).
-- [ ] Complexity: gate or hand count; `render_call` stays under CC 15.
+- [x] All touched tests green (filtered, capped, skip 4WHS and yao; list a filter first).
+- [x] Complexity: gate or hand count; `render_call` stays under CC 15.
