@@ -6,7 +6,7 @@
 **Decisions:** owner review of the open decisions of stories 37 to 44, 2026-12-05. ADR 0031 (new),
 ADR 0028 point 5, ADR 0029 point 1 and 6, ADR 0030 points 1 to 4.
 **Effort:** L.
-**Status:** not started.
+**Status:** in progress (story 45 done).
 
 ---
 
@@ -33,7 +33,7 @@ After this epic:
 
 | Order | # | Story | File | Depends on | Status |
 |---|---|---|---|---|---|
-| 1 | 45 | Plain `--game C` checks every invariant of `C` | `45-plain-game-checks-every-invariant.md` | — | Open |
+| 1 | 45 | Plain `--game C` checks every invariant of `C` | `45-plain-game-checks-every-invariant.md` | — | Done |
 | 2 | 46 | An equivalence assumes the invariants; a theorem run checks them first | `46-a-gamehop-assumes-the-invariants.md` | 45 | Open |
 | 3 | 47 | Subgame entry points are named `<instance>.<oracle>` | `47-subgame-entry-point-names.md` | — | Open |
 | 4 | 48 | Every inlined frame has a closing line in both listings | `48-one-frame-shape.md` | — | Open |

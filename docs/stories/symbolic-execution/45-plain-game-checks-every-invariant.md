@@ -51,14 +51,14 @@ invariant of `C`.
 
 ## 3. Tests first
 
-- [ ] Plain `prove --game Pos…` (fixture `testdata/game-package`, or a new small one) proves the
+- [x] Plain `prove --game Pos…` (fixture `testdata/game-package`, or a new small one) proves the
       package invariants of each instance as well as the game and subgame invariants.
-- [ ] Plain `debug --game C` makes the instance runs.
-- [ ] `--game C --claim <package invariant full name>` selects it in prove and debug.
-- [ ] The narrowed-run line is written only for narrowed runs.
+- [x] Plain `debug --game C` makes the instance runs.
+- [x] `--game C --claim <package invariant full name>` selects it in prove and debug.
+- [x] The narrowed-run line is written only for narrowed runs.
 
 ## 4. Acceptance
 
-- [ ] All touched tests green (filtered runs only, 6 GB cap, skip `4whs`, `4WHS`, `yao`,
+- [x] All touched tests green (filtered runs only, 6 GB cap, skip `4whs`, `4WHS`, `yao`,
       `full4whs`; list a filter's tests with `--list` first). `domino easycrypt` SMT unchanged.
-- [ ] Complexity: gate or hand count, as the epic says.
+- [x] Complexity: gate or hand count, as the epic says.
