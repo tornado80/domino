@@ -30,17 +30,47 @@ pub(crate) fn export_names(comp: &Composition) -> Vec<String> {
     comp.exports.iter().map(|e| e.name().to_string()).collect()
 }
 
-/// Makes sure that `comp` exports `oracle`.
+/// The full name of the entry point of `comp` that `oracle` names: the export with the name
+/// `oracle`, or else the one subgame entry point `<instance>.<oracle>` (ADR 0028 point 5).
 ///
-/// Errors: [`Error::UnknownOracle`]; its help lists the exports of `comp`.
-pub(crate) fn check_export(comp: &Composition, oracle: &str) -> Result<()> {
+/// Errors: [`Error::UnknownOracle`] (its help lists the exports of `comp`) and
+/// [`Error::AmbiguousOracle`] (the short name matches two entry points; its help lists their
+/// full names).
+pub(crate) fn entry_point(comp: &Composition, oracle: &str) -> Result<String> {
     let known_oracle_names = export_names(comp);
     if known_oracle_names.iter().any(|name| name == oracle) {
-        return Ok(());
+        return Ok(oracle.to_string());
     }
-    Err(Error::UnknownOracle {
-        composition: comp.name.clone(),
-        oracle_name: oracle.to_string(),
-        known_oracle_names,
-    })
+    let mut matches: Vec<String> = known_oracle_names
+        .iter()
+        .filter(|name| {
+            name.split_once('.')
+                .is_some_and(|(_, short)| short == oracle)
+        })
+        .cloned()
+        .collect();
+    match matches.len() {
+        0 => Err(Error::UnknownOracle {
+            composition: comp.name.clone(),
+            oracle_name: oracle.to_string(),
+            known_oracle_names,
+        }),
+        1 => Ok(matches.remove(0)),
+        _ => Err(Error::AmbiguousOracle {
+            composition: comp.name.clone(),
+            oracle: oracle.to_string(),
+            full_names: matches,
+        }),
+    }
+}
+
+/// As [`entry_point`], but `Ok(None)` when `comp` has no entry point `oracle`: a check that
+/// does not walk `oracle` is left out of a run with `--oracle`.
+///
+/// Errors: [`Error::AmbiguousOracle`].
+pub(crate) fn entry_point_in(comp: &Composition, oracle: &str) -> Result<Option<String>> {
+    match entry_point(comp, oracle) {
+        Err(Error::UnknownOracle { .. }) => Ok(None),
+        other => other.map(Some),
+    }
 }

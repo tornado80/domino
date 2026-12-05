@@ -25,8 +25,8 @@ use crate::debug::progress::DebugObserver;
 use crate::debug::side_run::{execute_free, FreeRun};
 use crate::game_invariant::error::Error as GameError;
 use crate::game_invariant::{
-    assumption_note, check_export, composition_of, composition_theorem, induction_note,
-    scope_checks, Check, CheckKind, GameScope, Scoped,
+    assumption_note, composition_of, composition_theorem, entry_point, entry_point_in,
+    induction_note, scope_checks, Check, CheckKind, GameScope, Scoped,
 };
 use crate::invariant_claim::ClaimMatch;
 use crate::package::Composition;
@@ -57,10 +57,12 @@ pub struct GameRun {
 /// subgame invariant, with the subgame invariant as its claim, then each entry point of the
 /// one-package subgame of each instance with a package invariant, in the scope of that
 /// instance; or, with an instance, only the entry points of its one-package subgame.
-/// `--claim` takes the short or the full name. `--oracle` keeps the runs of `O`.
+/// `--claim` takes the short or the full name. `--oracle` keeps the runs of `O`: an export,
+/// a subgame entry point `<instance>.O`, or its short name `O` when it is unique in the check.
 ///
-/// Errors: [`GameError::UnknownComposition`], the errors of [`scope_checks`] and
-/// [`GameError::UnknownOracle`] (it lists the exports of `C`), as for `domino prove --game C`.
+/// Errors: [`GameError::UnknownComposition`], the errors of [`scope_checks`],
+/// [`GameError::UnknownOracle`] (it lists the exports of `C`) and [`GameError::AmbiguousOracle`]
+/// (it lists the full names), as for `domino prove --game C`.
 pub fn game_runs<P: Project>(
     project: &P,
     scope: &GameScope,
@@ -69,30 +71,35 @@ pub fn game_runs<P: Project>(
 ) -> Result<Vec<GameRun>, DebugError> {
     let (comp, scoped) = selected_checks(project, scope, claim)?;
     let narrowed = scoped.claim.is_some();
-    let runs: Vec<GameRun> = scoped
-        .checks
-        .iter()
-        .flat_map(|check| {
-            let (run_scope, one) = match &check.kind {
-                CheckKind::Subgame(_) => (scope.clone(), true),
-                CheckKind::Game => (scope.clone(), narrowed),
-                CheckKind::Instance(instance) => {
-                    (GameScope::new(&scope.composition, Some(instance)), narrowed)
-                }
-            };
-            // narrowed by an exact name, a check has one claim (`scope_checks`, Exact)
-            debug_assert!(!one || check.claims.len() == 1, "{check:?}");
-            let claim = one.then(|| check.claims[0].name().to_string());
-            check.comp.exports.iter().map(move |export| GameRun {
-                scope: run_scope.clone(),
-                oracle: export.name().to_string(),
-                claim: claim.clone(),
-            })
-        })
-        .filter(|run| oracle.is_none_or(|oracle| run.oracle == oracle))
-        .collect();
+    let mut runs = Vec::new();
+    for check in &scoped.checks {
+        let walked = match oracle {
+            Some(oracle) => entry_point_in(&check.comp, oracle).map_err(Box::new)?,
+            None => None,
+        };
+        let (run_scope, one) = match &check.kind {
+            CheckKind::Subgame(_) => (scope.clone(), true),
+            CheckKind::Game => (scope.clone(), narrowed),
+            CheckKind::Instance(instance) => {
+                (GameScope::new(&scope.composition, Some(instance)), narrowed)
+            }
+        };
+        // narrowed by an exact name, a check has one claim (`scope_checks`, Exact)
+        debug_assert!(!one || check.claims.len() == 1, "{check:?}");
+        let claim = one.then(|| check.claims[0].name().to_string());
+        let names = check.comp.exports.iter().map(|export| export.name());
+        runs.extend(
+            names
+                .filter(|name| oracle.is_none() || walked.as_deref() == Some(*name))
+                .map(|name| GameRun {
+                    scope: run_scope.clone(),
+                    oracle: name.to_string(),
+                    claim: claim.clone(),
+                }),
+        );
+    }
     if let (Some(oracle), true) = (oracle, runs.is_empty()) {
-        check_export(comp, oracle).map_err(Box::new)?;
+        entry_point(comp, oracle).map_err(Box::new)?;
     }
     Ok(runs)
 }
@@ -160,7 +167,8 @@ where
     let (check, short) = game_check(project, scope, claim)?;
     // the short name of the claim names the run directory and the record
     let claim = short.as_deref();
-    check_export(&check.comp, oracle).map_err(Box::new)?;
+    let oracle = entry_point(&check.comp, oracle).map_err(Box::new)?;
+    let oracle = oracle.as_str();
     let (theorem, eq) = composition_theorem(&check.comp);
     let (theorem_eq, auxs_eq) = EquivalenceTransform.transform_theorem(&theorem)?;
     let mut eqctx = EquivalenceContext::new(&eq, &theorem_eq, &auxs_eq);
@@ -569,10 +577,10 @@ mod tests {
             [
                 ("Run", None),
                 ("Poke", None),
-                ("Step", Some(WONE)),
-                ("Set", Some(WONE)),
-                ("Step", Some(SMALL)),
-                ("Set", Some(SMALL)),
+                ("b.Step", Some(WONE)),
+                ("c.Set", Some(WONE)),
+                ("b.Step", Some(SMALL)),
+                ("c.Set", Some(SMALL)),
             ]
         );
         let set = game_runs(
@@ -582,7 +590,8 @@ mod tests {
             Some("small"),
         )
         .unwrap();
-        assert_eq!(runs_of(&set), [("Set", Some(SMALL))]);
+        // a unique short name selects the entry point `<instance>.<oracle>`
+        assert_eq!(runs_of(&set), [("c.Set", Some(SMALL))]);
         // an entry point is not an export: the game invariants are not checked on it
         let err = run_game_command(
             &project,
@@ -607,13 +616,13 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let set = subgame_run("Set", Some("small"), root.path());
         assert_eq!(
-            failures(&set, "Set"),
+            failures(&set, "c.Set"),
             [(
-                "Set".to_string(),
+                "c.Set".to_string(),
                 "subgame-invariant!small!G!b-c!".to_string()
             )]
         );
-        assert!(root.path().join("!game!/G/Set/small/index.html").exists());
+        assert!(root.path().join("!game!/G/c.Set/small/index.html").exists());
         let step = subgame_run("Step", Some("small"), root.path());
         assert_eq!(failures(&step, "Step"), []);
     }
@@ -657,9 +666,87 @@ mod tests {
         assert_eq!(
             proved,
             [(
-                "Set".to_string(),
+                "c.Set".to_string(),
                 "subgame-invariant!small!G!b-c!".to_string()
             )]
         );
+    }
+
+    const BOTH: &str = "subgame-invariant!both!G!q1-q2!";
+
+    fn clash_request(oracle: Option<&'static str>) -> crate::game_invariant::GameRequest<'static> {
+        crate::game_invariant::GameRequest {
+            scope: Box::leak(Box::new(GameScope::new("G", None))),
+            oracle,
+            invariant_start: false,
+            claim: None,
+            transcript: false,
+            parallel: 1,
+        }
+    }
+
+    /// Story SE 47: two instances of one template are both entry points with the oracle name
+    /// `Ping`; the names `<instance>.<oracle>` keep them apart in prove and debug.
+    #[test]
+    fn the_subgame_clash_fixture_runs_in_prove_and_debug() {
+        let project = project_in("testdata/subgame-clash");
+        let scope = GameScope::new("G", None);
+        let runs = game_runs(&project, &scope, None, None).unwrap();
+        assert_eq!(
+            runs_of(&runs),
+            [("q2.Ping", Some(BOTH)), ("q1.Ping", Some(BOTH))]
+        );
+        let root = tempfile::tempdir().unwrap();
+        for run in &runs {
+            let result = run_game_command(
+                &project,
+                &run.scope,
+                &run.oracle,
+                run.claim.as_deref(),
+                &opts(),
+                &IncrementalCvc5Backend,
+                root.path(),
+                &mut NopObserver,
+                None,
+            )
+            .unwrap();
+            assert_eq!(failures(&result, &run.oracle), []);
+            let page = format!("!game!/G/{}/both/index.html", run.oracle);
+            assert!(root.path().join(&page).exists(), "{page}");
+        }
+        crate::game_invariant::prove_game(&project, &IncrementalCvc5Backend, &clash_request(None))
+            .unwrap();
+    }
+
+    #[test]
+    fn a_short_oracle_name_of_two_entry_points_is_an_error_in_prove_and_debug() {
+        use crate::game_invariant::prove_game;
+
+        let project = project_in("testdata/subgame-clash");
+        let scope = GameScope::new("G", None);
+        let err = game_runs(&project, &scope, Some("Ping"), None).unwrap_err();
+        assert!(matches!(
+            err,
+            DebugError::GameInvariant(ref e)
+                if matches!(**e, GameError::AmbiguousOracle { .. })
+        ));
+        let err = prove_game(
+            &project,
+            &IncrementalCvc5Backend,
+            &clash_request(Some("Ping")),
+        )
+        .unwrap_err();
+        let GameError::AmbiguousOracle { full_names, .. } = err else {
+            panic!("{err}");
+        };
+        assert_eq!(full_names, ["q2.Ping", "q1.Ping"]);
+        let one = game_runs(&project, &scope, Some("q1.Ping"), None).unwrap();
+        assert_eq!(runs_of(&one), [("q1.Ping", Some(BOTH))]);
+        prove_game(
+            &project,
+            &IncrementalCvc5Backend,
+            &clash_request(Some("q1.Ping")),
+        )
+        .unwrap();
     }
 }

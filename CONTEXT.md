@@ -182,7 +182,8 @@ the composition, never a game instance.
 **Subgame** — the package instances that a subgame invariant lists, together with every package
 instance they reach through imports, in one composition. Its **entry points** are the calls into it
 from outside: the game's exports that go into it, and the calls of the other packages into any of
-its packages. `subgame_exports` computes them.
+its packages. `subgame_exports` computes them. In a subgame invariant check, an entry point has
+the name `<instance>.<oracle>`, for example `fwd2.Send` (ADR 0028 point 5).
 
 **Subgame invariant** — a game invariant that lists package instances
 (`(define-game-invariant <name> packages (<inst> …) <body>)`). Its body sees the state of those

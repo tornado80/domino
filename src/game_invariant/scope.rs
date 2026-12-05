@@ -23,7 +23,7 @@ use crate::writers::smt::contexts::EquivalenceContext;
 
 use super::error::{Error, Result};
 use super::free::{claims, composition_theorem, package_claims};
-use super::subgame::{composition_checks, instance_check, unique_entry_points, Check};
+use super::subgame::{composition_checks, instance_check, Check};
 
 /// A `--game` scope: composition `C`, and with `--package`, one package instance of `C`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -126,8 +126,8 @@ pub(crate) struct Scoped {
 /// Errors: [`Error::NoInvariantInScope`] (no invariant in scope), [`Error::UnknownInstance`] (its
 /// help lists the instances with their templates), [`Error::NoPackageInvariant`],
 /// [`Error::NoInvariantMatches`] (its help lists the short names in scope),
-/// [`Error::AmbiguousClaim`] (exact match, claims of two checks; its help lists the full names)
-/// and [`Error::AmbiguousEntryPoint`]. All come before any solver work.
+/// and [`Error::AmbiguousClaim`] (exact match, claims of two checks; its help lists the full
+/// names). All come before any solver work.
 pub(crate) fn scope_checks(
     eqctx: &EquivalenceContext<'_>,
     comp: &Composition,
@@ -161,7 +161,6 @@ pub(crate) fn scope_checks(
                 .collect(),
         });
     }
-    checks.iter().try_for_each(unique_entry_points)?;
     Ok(Scoped {
         checks,
         claim: short,
@@ -249,6 +248,7 @@ mod tests {
 
     use super::*;
     use crate::game_invariant::free::oracle_frame;
+    use crate::game_invariant::lookup::{entry_point, entry_point_in};
     use crate::game_invariant::subgame::CheckKind;
     use crate::project::{DirectoryFiles, DirectoryProject};
 
@@ -440,9 +440,8 @@ mod tests {
         );
     }
 
-    #[test]
-    fn two_entry_points_with_one_oracle_name_are_an_error() {
-        let err = with_context("testdata/subgame-clash", |eqctx, comp| {
+    fn subgame_check(dir: &str) -> Check {
+        with_context(dir, |eqctx, comp| {
             scope_checks(
                 eqctx,
                 comp,
@@ -450,16 +449,38 @@ mod tests {
                 None,
                 ClaimMatch::Exact,
             )
-            .unwrap_err()
-        });
-        let Error::AmbiguousEntryPoint {
-            oracle, instances, ..
-        } = err
+            .unwrap()
+            .checks
+            .into_iter()
+            .find(|check| matches!(check.kind, CheckKind::Subgame(_)))
+            .unwrap()
+        })
+    }
+
+    #[test]
+    fn subgame_entry_points_are_named_instance_dot_oracle() {
+        let check = subgame_check("testdata/subgame-clash");
+        let names: Vec<&str> = check.comp.exports.iter().map(|e| e.name()).collect();
+        assert_eq!(names, ["q2.Ping", "q1.Ping"]);
+    }
+
+    #[test]
+    fn a_short_oracle_name_of_two_entry_points_is_an_error() {
+        let check = subgame_check("testdata/subgame-clash");
+        let Error::AmbiguousOracle { full_names, .. } =
+            entry_point(&check.comp, "Ping").unwrap_err()
         else {
-            panic!("{err}");
+            panic!("not AmbiguousOracle");
         };
-        assert_eq!(oracle, "Ping");
-        assert_eq!(instances, ["q2", "q1"]);
+        assert_eq!(full_names, ["q2.Ping", "q1.Ping"]);
+        assert_eq!(entry_point(&check.comp, "q1.Ping").unwrap(), "q1.Ping");
+    }
+
+    #[test]
+    fn a_unique_short_oracle_name_selects_its_entry_point() {
+        let check = subgame_check("testdata/subgame");
+        assert_eq!(entry_point(&check.comp, "Set").unwrap(), "c.Set");
+        assert_eq!(entry_point_in(&check.comp, "Run").unwrap(), None);
     }
 
     #[test]

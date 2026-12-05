@@ -17,7 +17,7 @@ use crate::{
 
 use super::error::{ClaimFailedError, Error, Result};
 use super::free::oracle_frame;
-use super::lookup::{check_export, export_names};
+use super::lookup::{entry_point, export_names};
 use super::subgame::Check;
 
 /// The name the game invariant checks appear under in the UI, in place of a theorem name.
@@ -127,9 +127,8 @@ impl<'a, Backend: SmtSolverBackend + Sync, Proj: Project + Sync>
         }
         let oracle_names = export_names(&self.check.comp);
         if let Some(req_oracle) = self.req_oracle {
-            check_export(&self.check.comp, req_oracle)?;
             return Ok(vec![ClaimGroup::Oracle {
-                oracle_name: req_oracle.to_string(),
+                oracle_name: entry_point(&self.check.comp, req_oracle)?,
             }]);
         }
         Ok(std::iter::once(ClaimGroup::InvariantStart)

@@ -190,6 +190,14 @@ part of the invariants of `C` says that the induction is complete only when ever
 `prove` (wildcard) and is an error that lists the full names in `debug`. The
 EasyCrypt commands do not change.
 
+After story 47 (ADR 0028 point 5), an entry point of a subgame invariant check has the name
+`<instance>.<oracle>`, for example `fwd2.Send`, in SMT names (`<return-G-fwd2.Send>`; `.` is a
+legal SMT-LIB symbol character, so the name is used as it is), run directories
+(`!game!/C/fwd2.Send/<invariant>/`), UI rows and reports. The exports of a hop, of the game
+invariant check on the whole composition and of a package-invariant check of one instance keep
+their names. `--oracle` takes the full name, or the short name `Send` when it matches one entry
+point of a check; a short name that matches two is an error that lists the full names.
+
 After story 46 (ADR 0031), an equivalence has no package, game or subgame invariant claim. It
 assumes these invariants (old-state assertions in the base frame, new-state assumptions of each
 claim except `no-abort` and `equal-aborts`) and proves only its own claims:

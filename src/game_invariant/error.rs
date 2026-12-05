@@ -53,20 +53,15 @@ pub enum Error {
         package: String,
     },
 
-    #[error(
-        "two entry points of one check of composition `{composition}` have the oracle name \
-         `{oracle}`"
-    )]
+    #[error("`{oracle}` names more than one entry point of composition `{composition}`")]
     #[diagnostic(help(
-        "the instances {} are called from outside the subgame with one oracle name, so the \
-         oracle name does not select one entry point. Give one of the calls an alias in the \
-         `compose` block of the composition",
-        .instances.join(", ")
+        "a subgame entry point has the name `<instance>.<oracle>`. Give one of the full names: {}",
+        .full_names.join(", ")
     ))]
-    AmbiguousEntryPoint {
+    AmbiguousOracle {
         composition: String,
         oracle: String,
-        instances: Vec<String>,
+        full_names: Vec<String>,
     },
 
     #[error("`{claim}` names invariants of more than one check of composition `{composition}`")]

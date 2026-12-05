@@ -11,7 +11,7 @@ use crate::{
 
 use super::error::{Error, Result};
 use super::free::composition_theorem;
-use super::lookup::{check_export, composition_of};
+use super::lookup::{composition_of, entry_point, entry_point_in};
 use super::scope::{every_claim, induction_note, scope_checks, GameScope};
 use super::subgame::{Check, CheckKind};
 use super::verify::{assumed_packages, assumption_line, GameInvariantSmtDriver, UI_SECTION_NAME};
@@ -43,7 +43,8 @@ pub struct GameRequest<'r> {
 ///
 /// Errors: [`Error::UnknownComposition`] (the help lists the compositions), the errors of
 /// [`scope_checks`] (before any solver work), [`Error::UnknownOracle`] (the help lists the
-/// exports of `C`), and [`Error::Parallel`] when a claim is not proved.
+/// exports of `C`), [`Error::AmbiguousOracle`] (`--oracle` takes a short name `O` of a subgame
+/// entry point `<instance>.O` only when it is unique in the check), and [`Error::Parallel`] when a claim is not proved.
 pub fn prove_game<P: Project + Sync>(
     project: &P,
     backend: &(impl SmtSolverBackend + Sync),
@@ -56,12 +57,10 @@ pub fn prove_game<P: Project + Sync>(
     let (theorem_eq, auxs_eq) = EquivalenceTransform.transform_theorem(&theorem)?;
     let mut eqctx = EquivalenceContext::new(&eq, &theorem_eq, &auxs_eq);
     eqctx.load_invariants(project).map_err(Box::new)?;
-    let mut checks = scope_checks(&eqctx, comp, req.scope, req.claim, ClaimMatch::Wildcard)?.checks;
-    if let Some(oracle) = req.oracle {
-        checks.retain(|check| check_export(&check.comp, oracle).is_ok());
-        if checks.is_empty() {
-            check_export(comp, oracle)?;
-        }
+    let checks = scope_checks(&eqctx, comp, req.scope, req.claim, ClaimMatch::Wildcard)?.checks;
+    let checks = walked(checks, req.oracle)?;
+    if let (Some(oracle), true) = (req.oracle, checks.is_empty()) {
+        entry_point(comp, oracle)?;
     }
 
     let mut ui = IndicatifTheoremUI::new(1);
@@ -74,10 +73,17 @@ pub fn prove_game<P: Project + Sync>(
     }
     ui.start_theorem(UI_SECTION_NAME, checks.len().try_into().unwrap());
     let mut failed_claims = Vec::new();
-    for check in &checks {
+    for (check, oracle) in &checks {
         let row = row_name(check);
         ui.start_proofstep(UI_SECTION_NAME, &row);
-        match verify_check(project, backend, req, check, &mut ui, &row) {
+        match verify_check(
+            project,
+            backend,
+            req,
+            (check, oracle.as_deref()),
+            &mut ui,
+            &row,
+        ) {
             Err(Error::Parallel {
                 failed_claims: failed,
                 ..
@@ -155,12 +161,30 @@ fn row_name(check: &Check) -> String {
     }
 }
 
-/// Proves the claims of one check on its own free composition.
+/// The checks that walk `oracle` (`--oracle`, a full or a unique short name), each with the
+/// full name of its entry point `oracle`; with no `oracle`, every check, with `None`.
+///
+/// Errors: [`Error::AmbiguousOracle`] (the short name matches two entry points of a check).
+fn walked(checks: Vec<Check>, oracle: Option<&str>) -> Result<Vec<(Check, Option<String>)>> {
+    let Some(oracle) = oracle else {
+        return Ok(checks.into_iter().map(|check| (check, None)).collect());
+    };
+    let mut out = Vec::new();
+    for check in checks {
+        if let Some(full) = entry_point_in(&check.comp, oracle)? {
+            out.push((check, Some(full)));
+        }
+    }
+    Ok(out)
+}
+
+/// Proves the claims of one check on its own free composition; with an oracle (the full
+/// name of an entry point of the check), only on that oracle.
 fn verify_check<P: Project + Sync>(
     project: &P,
     backend: &(impl SmtSolverBackend + Sync),
     req: &GameRequest<'_>,
-    check: &Check,
+    (check, oracle): (&Check, Option<&str>),
     ui: &mut IndicatifTheoremUI,
     row: &str,
 ) -> Result<()> {
@@ -174,7 +198,7 @@ fn verify_check<P: Project + Sync>(
         project,
         backend,
         req.transcript,
-        req.oracle,
+        oracle,
         req.parallel,
         req.invariant_start,
     )

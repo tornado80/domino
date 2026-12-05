@@ -413,7 +413,9 @@ pub(crate) struct Debug {
     /// skipped with a note. Needs `--theorem`.
     #[clap(long)]
     pub(crate) gamehop: Option<usize>,
-    /// Exported oracle name. Without it, every exported oracle is debugged.
+    /// Exported oracle name. Without it, every exported oracle is debugged. With `--game C`, an
+    /// entry point of a subgame has the name `<instance>.<oracle>` (for example `fwd2.Send`);
+    /// the short name `<oracle>` selects it when it is unique in the check.
     #[clap(long)]
     pub(crate) oracle: Option<String>,
     /// Claim to debug. Without it, the oracle's whole obligation set (what `domino prove`
@@ -550,6 +552,9 @@ pub(crate) struct Prove {
     #[clap(long, conflicts_with = "injective_randmap")]
     pub(crate) game: Option<String>,
     /// Only prove the claims of this oracle. The run checks no invariant: the hops assume them.
+    /// With `--game C`: only the checks that walk this oracle. An entry point of a subgame has
+    /// the name `<instance>.<oracle>` (for example `fwd2.Send`); the short name `<oracle>`
+    /// selects it when it is unique in the check.
     #[clap(long)]
     pub(crate) oracle: Option<String>,
     /// With `--package P` alone: a wildcard on the short (declared) names of P's invariants.

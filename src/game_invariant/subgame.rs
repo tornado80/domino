@@ -11,7 +11,6 @@
 //! `domino prove --game C` and `domino debug --game C` both read [`composition_checks`], so
 //! they walk the same oracles for each claim.
 
-use super::error::{Error, Result};
 use crate::package::{Composition, Export};
 use crate::theorem::{ClaimKind, InvariantSide, ResolvedClaim};
 use crate::writers::smt::contexts::EquivalenceContext;
@@ -53,6 +52,21 @@ pub(crate) fn subgame_exports(comp: &Composition, packages: &[String]) -> Vec<Ex
     }
 
     exports
+}
+
+/// `exports` (entry points of a subgame of `comp`) with the names `<instance>.<oracle>`, for
+/// example `fwd2.Send` (ADR 0028 point 5): two instances of one template can both be entry
+/// points with one oracle name. The name is the alias of the export, so the SMT names
+/// (`<return-G-fwd2.Send>`; `.` is a legal SMT-LIB symbol character), the run directories and
+/// the UI rows use it as it is.
+fn qualified(comp: &Composition, exports: Vec<Export>) -> Vec<Export> {
+    exports
+        .into_iter()
+        .map(|export| {
+            let name = format!("{}.{}", comp.pkgs[export.to()].name, export.name());
+            Export::new(export.to(), export.sig().clone(), Some(name))
+        })
+        .collect()
 }
 
 /// What one [`Check`] checks.
@@ -103,7 +117,7 @@ pub(crate) fn checks(
         Check {
             kind: CheckKind::Subgame(declared_name(&claim).to_string()),
             comp: Composition {
-                exports: subgame_exports(comp, packages),
+                exports: qualified(comp, subgame_exports(comp, packages)),
                 ..comp.clone()
             },
             claims: vec![claim],
@@ -166,32 +180,6 @@ pub(crate) fn instance_check(
     }
 }
 
-/// Makes sure that no two entry points of `check` have one oracle name: prove and debug find
-/// an entry point, its SMT functions and its run directory by its oracle name.
-///
-/// Errors: [`Error::AmbiguousEntryPoint`]; it names the instances.
-pub(crate) fn unique_entry_points(check: &Check) -> Result<()> {
-    let exports = &check.comp.exports;
-    for (idx, export) in exports.iter().enumerate() {
-        let same: Vec<&Export> = exports[idx..]
-            .iter()
-            .filter(|e| e.name() == export.name())
-            .collect();
-        if same.len() > 1 {
-            let instances = same
-                .iter()
-                .map(|e| check.comp.pkgs[e.to()].name.clone())
-                .collect();
-            return Err(Error::AmbiguousEntryPoint {
-                composition: check.comp.name.clone(),
-                oracle: export.name().to_string(),
-                instances,
-            });
-        }
-    }
-    Ok(())
-}
-
 /// The name an invariant file declares, from a claim name `<kind>!<name>!…`.
 fn declared_name(claim: &ResolvedClaim) -> &str {
     claim.name().split('!').nth(1).unwrap_or_default()
@@ -247,7 +235,11 @@ mod tests {
                         CheckKind::Subgame(name) => Some(name.as_str()),
                         _ => None,
                     },
-                    entry_points(&c.comp, &c.comp.exports),
+                    c.comp
+                        .exports
+                        .iter()
+                        .map(|e| e.name().to_string())
+                        .collect(),
                     c.claims.len(),
                 )
             })
@@ -255,7 +247,7 @@ mod tests {
         assert_eq!(
             shape,
             [
-                (None, vec!["a.Run".to_string(), "r.Poke".to_string()], 1),
+                (None, vec!["Run".to_string(), "Poke".to_string()], 1),
                 (
                     Some("wone"),
                     vec!["b.Step".to_string(), "c.Set".to_string()],
