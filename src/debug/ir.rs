@@ -526,7 +526,8 @@ struct Frame {
     pkg_inst_name: String,
     oracle_name: String,
     ret: Ret,
-    /// The label after the inlined body, set by the first early return.
+    /// The frame's closing label `end_P_O`: the first early return sets it, else `render_call`
+    /// sets it after the body.
     end: OnceCell<String>,
 }
 

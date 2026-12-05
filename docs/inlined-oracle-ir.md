@@ -115,7 +115,7 @@ a path.
 | `Sample` | `label`, `target`, `sample_id`, `ty`, `sample_name` | Draw a value of `ty` (a `Bits` type) and write it to `target`. `sample_id` is the sampling point `samplify` assigned. | yes: lockstep waits here to pair the two sides' draws |
 | `Unwrap` | `label`, `target`, `inner` | If `inner` is `None`, abort. Otherwise write `maybe-get inner` to `target`. | yes: `unwrap-none` (aborts) / `unwrap-some` |
 | `Branch` | `label`, `cond`, `then`, `els`, `is_assert`, `then_lines`, `else_lines`, `exit_guard` | Run `then` if `cond` holds, `els` otherwise. | yes: `then` / `else`, or `assert-holds` / `assert-fails` |
-| `Call` | `label`, `frame`, `bind`, `body`, `frame_lines`, `arg_lines` | An inlined call. Bind the arguments as locals of a new frame, run `body`; a `Return` in it writes its value to `bind` and continues after the `Call`. | no |
+| `Call` | `label`, `frame`, `bind`, `body`, `close_line`, `arg_lines` | An inlined call. Bind the arguments as locals of a new frame, run `body`; a `Return` in it writes its value to `bind` and continues after the `Call`. | no |
 | `OpenCall` | `label`, `bind`, `ty` | A call nothing inlines (ADR 0017). `bind` gets a fresh, unconstrained value of `ty`. | no |
 | `Return` | `label`, `value` | Leave the current frame with `value`. At the entry frame this ends the oracle. | terminal at the entry frame |
 | `Abort` | `label` | End the whole oracle with an abort, at any frame depth. | always terminal |
@@ -135,9 +135,9 @@ The details:
 - **`Call.frame`** (`FrameInfo`) holds the frame id, the callee's package instance and oracle, the
   callee's return type, and `arg_bindings`: one `(callee key, type, caller expression)` triple per
   parameter. The caller expressions are already renamed into the caller's frame.
-- **`Call.frame_lines`** is `(first, last)` of the inlined frame: on the Domino listing the `{` and
-  the closing `}` (or the `end_P_O:` label line), on the EasyCrypt listing the call comment line
-  and the `ec_r<N> <- ec_result_k;` line. `arg_lines` is the range of the `param <- arg;` lines,
+- **`Call.close_line`** is the last line of the inlined frame, which opens on the `Call`'s `label`
+  (there are no braces, ADR 0030 point 3): on the Domino listing the `end_P_O:` label line (always
+  printed, early return or not), on the EasyCrypt listing the `ec_r<N> <- ec_result_k;` line. `arg_lines` is the range of the `param <- arg;` lines,
   `None` for a call with no arguments.
 - **The callee body stays nested in the `Call`.** It is not flattened into the caller. A callee can
   return from inside a branch, and flattening would mean copying the caller's continuation into
@@ -367,7 +367,7 @@ domino inline --theorem KEM_Proof --gamehop 0 --oracle Run --easycrypt  # EasyCr
 Its IR:
 
 ```text
-Call 3  frame 1 = Corr_KEM.ENC_and_DEC, bind Local(Corr_reduction#0::ret), frame_lines (4, 18)
+Call 3  frame 1 = Corr_KEM.ENC_and_DEC, bind Local(Corr_reduction#0::ret), close_line 18
 ├─ Branch 5   cond Corr_KEM.sk == None          then_lines (6, 9)
 │  └─ then: Sample 6 · Assign 7 · Assign 8
 ├─ Sample 10
@@ -422,7 +422,7 @@ Its IR:
 
 ```text
 (15, 16: router-guard, 17: entry-init — no IR)
-Call 18  frame 1 = Corr_KEM.ENC_and_DEC, bind Local(Corr_reduction#0::ec_r1), frame_lines (18, 34)
+Call 18  frame 1 = Corr_KEM.ENC_and_DEC, bind Local(Corr_reduction#0::ec_r1), close_line 34
 ├─ (19: frame-init — no IR)
 ├─ Branch 20  cond Corr_KEM.sk == None
 │  └─ then: Sample 21 · Assign 22 · Assign 23
