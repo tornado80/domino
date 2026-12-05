@@ -123,7 +123,7 @@ pub(crate) struct Scoped {
 /// an instance scope gives one [`instance_check`]. With [`ClaimMatch::Wildcard`] a pattern may
 /// select claims of more than one check; with [`ClaimMatch::Exact`] (debug) it may not.
 ///
-/// Errors: [`Error::NoGameInvariant`] (no invariant in scope), [`Error::UnknownInstance`] (its
+/// Errors: [`Error::NoInvariantInScope`] (no invariant in scope), [`Error::UnknownInstance`] (its
 /// help lists the instances with their templates), [`Error::NoPackageInvariant`],
 /// [`Error::NoInvariantMatches`] (its help lists the short names in scope),
 /// [`Error::AmbiguousClaim`] (exact match, claims of two checks; its help lists the full names)
@@ -141,7 +141,7 @@ pub(crate) fn scope_checks(
         Some(instance) => instance_claims(eqctx, comp, instance)?,
     };
     if all.is_empty() {
-        return Err(Error::NoGameInvariant {
+        return Err(Error::NoInvariantInScope {
             composition: comp.name.clone(),
         });
     }

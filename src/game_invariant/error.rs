@@ -23,7 +23,7 @@ pub enum Error {
          invariants of its instances. Add an `invariant: [ ./path/to/file.smt2 ]` entry to the \
          composition, or to the package of one of its instances."
     ))]
-    NoGameInvariant { composition: String },
+    NoInvariantInScope { composition: String },
 
     #[error("composition {composition} does not export an oracle named {oracle_name}")]
     #[diagnostic(help("exports of {composition}: {}", .known_oracle_names.join(", ")))]

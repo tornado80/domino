@@ -308,7 +308,8 @@ fn one_sided_scope<P: project::Project>(
 
 /// Best-effort Ctrl-C handling, from here on: the first press sets the returned flag and prints
 /// `first`, a second press exits immediately with 130. A later call gives the same flag (one
-/// handler for each process, so each group of `debug --game C` sees the press). If a handler
+/// handler for each process, so each group of `debug --game C` sees the press); the `first`
+/// of a later call is not used. If a handler
 /// of another owner is already installed the run just is not interruptible — not fatal.
 #[cfg(feature = "cvc5-lib")]
 fn stop_on_ctrl_c(first: &'static str) -> std::sync::Arc<std::sync::atomic::AtomicBool> {
@@ -646,7 +647,8 @@ fn smt_out_of(arg: SmtOutArg) -> sspverif::debug::smtout::SmtOut {
 /// `domino debug --game C [--package inst]` (symbolic-execution stories 32, 41, 45): one-sided
 /// execution of each oracle that the scope checks (or of `--oracle`) on the Domino listing,
 /// into `<root>/!game!/<C>/`, and the runs of an instance into `<root>/!game!/<C>!<inst>/`.
-/// The runs of one scope directory are one group with one index. A failed group does not stop
+/// The runs of one scope directory are one group with one index ([`game_runs`] gives the runs
+/// of one scope next to each other). A failed group does not stop
 /// the next one; the result is not verified when one group failed.
 #[cfg(feature = "cvc5-lib")]
 fn debug_game<P: project::Project>(

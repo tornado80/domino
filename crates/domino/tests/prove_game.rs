@@ -96,8 +96,7 @@ fn the_report_names_the_assumed_package_invariants() {
     assert!(
         text(&out).contains(
             "assumes the package invariants of P and the game and subgame invariants of S on \
-             the old state; check the package invariants with domino prove --game S --package \
-             <instance>"
+             the old state; domino prove --game S checks all of them"
         ),
         "{}",
         text(&out)

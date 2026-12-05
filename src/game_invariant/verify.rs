@@ -69,8 +69,7 @@ pub(crate) fn assumption_line(composition: &str, packages: &[String]) -> Option<
     packages.first()?;
     Some(format!(
         "assumes the package invariants of {} and the game and subgame invariants of \
-         {composition} on the old state; check the package invariants with domino prove \
-         --game {composition} --package <instance>",
+         {composition} on the old state; domino prove --game {composition} checks all of them",
         packages.join(", ")
     ))
 }
@@ -310,8 +309,7 @@ mod tests {
         assert_eq!(
             line,
             "assumes the package invariants of P, Q and the game and subgame invariants of C on \
-             the old state; check the package invariants with domino prove --game C --package \
-             <instance>"
+             the old state; domino prove --game C checks all of them"
         );
         assert_eq!(assumption_line("C", &[]), None);
     }

@@ -80,7 +80,8 @@ pub fn game_runs<P: Project>(
                     (GameScope::new(&scope.composition, Some(instance)), narrowed)
                 }
             };
-            // narrowed by an exact name, a check has one claim
+            // narrowed by an exact name, a check has one claim (`scope_checks`, Exact)
+            debug_assert!(!one || check.claims.len() == 1, "{check:?}");
             let claim = one.then(|| check.claims[0].name().to_string());
             check.comp.exports.iter().map(move |export| GameRun {
                 scope: run_scope.clone(),
@@ -118,8 +119,8 @@ fn selected_checks<'p, P: Project>(
     Ok((comp, scoped))
 }
 
-fn no_game_invariant(composition: &str) -> DebugError {
-    Box::new(GameError::NoGameInvariant {
+fn no_invariant_in_scope(composition: &str) -> DebugError {
+    Box::new(GameError::NoInvariantInScope {
         composition: composition.to_string(),
     })
     .into()
@@ -129,13 +130,12 @@ fn no_game_invariant(composition: &str) -> DebugError {
 /// write its artifacts and result record into [`game_run_dir`] under `root`. With no `claim`,
 /// the run checks the game invariants on an export of `C` (with an instance in `scope`: the
 /// package invariants of that instance). With `claim` (the exact short or full name), it
-/// checks only that invariant, and the run directory has its short name; for a subgame or
-/// package invariant, `oracle` is an entry point
-/// of its subgame and the tree is the subgame tree: the entry oracle with the subgame below it
-/// inlined ([`GameRun`]).
+/// checks only that invariant, and the run directory has its short name. For a subgame or
+/// package invariant, `oracle` is an entry point of its subgame and the tree is the subgame
+/// tree: the entry oracle with the subgame below it inlined ([`GameRun`]).
 ///
 /// Errors: [`GameError::UnknownComposition`], [`GameError::UnknownOracle`] (it lists the
-/// oracles of the check), [`GameError::NoGameInvariant`] (the errors of
+/// oracles of the check), [`GameError::NoInvariantInScope`] (the errors of
 /// `domino prove --game C`), and [`DebugError::NoInvariantMatches`] when no game invariant has
 /// the name `claim` (its help lists the game invariants of `C`). All come before any solver
 /// work.
@@ -199,7 +199,7 @@ where
 /// The check of a run with claim `claim`, and the short name of the claim: the one check that
 /// has `claim` (a game, subgame or package invariant), or with no claim the check of the
 /// instance of `scope`, or else of the game invariants. With no claim and no instance, a
-/// composition with no game invariant has no such check: [`GameError::NoGameInvariant`].
+/// composition with no game invariant has no such check: [`GameError::NoInvariantInScope`].
 ///
 /// Errors: as [`run_game_command`], except the oracle.
 fn game_check<P: Project>(
@@ -216,7 +216,7 @@ fn game_check<P: Project>(
         .filter(|check| {
             claim.is_some() || scope.instance.is_some() || check.kind == CheckKind::Game
         })
-        .ok_or_else(|| no_game_invariant(&scope.composition))?;
+        .ok_or_else(|| no_invariant_in_scope(&scope.composition))?;
     Ok((check, short))
 }
 
