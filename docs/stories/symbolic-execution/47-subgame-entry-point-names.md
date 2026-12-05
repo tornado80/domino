@@ -33,12 +33,12 @@
 
 ## 2. Tests first
 
-- [ ] `testdata/subgame-clash` runs in prove and debug; both entry points are checked, with the
+- [x] `testdata/subgame-clash` runs in prove and debug; both entry points are checked, with the
       names `<instance>.<oracle>`.
-- [ ] `--oracle Send` is an error there (two matches) and `--oracle fwd2.Send` selects one;
+- [x] `--oracle Send` is an error there (two matches) and `--oracle fwd2.Send` selects one;
       a unique short name still works on `testdata/subgame`.
 
 ## 3. Acceptance
 
-- [ ] All touched tests green (filtered, capped, no 4WHS). Equivalence SMT unchanged.
-- [ ] Complexity: gate or hand count.
+- [x] All touched tests green (filtered, capped, no 4WHS). Equivalence SMT unchanged.
+- [x] Complexity: gate or hand count.
