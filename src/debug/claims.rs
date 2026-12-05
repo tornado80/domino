@@ -178,8 +178,9 @@ pub enum ClaimSet {
     /// The oracle's obligation set, each claim with its own declared dependencies, narrowed to
     /// one claim by name.
     Obligations { only: Option<String> },
-    /// The core claim set: `equal-aborts`, `same-output`, and `invariant`, each under its built-in dependencies only. Project lemmas and
-    /// other declared claims are neither checked nor assumed. Narrowed to one claim by name.
+    /// The core claim set: `equal-aborts`, `same-output` and `invariant`, each under its
+    /// built-in dependencies only. Project lemmas and other declared claims are neither checked
+    /// nor assumed. Narrowed to one claim by name.
     Core { only: Option<String> },
 }
 

@@ -171,8 +171,9 @@ pub struct GoalsView {
 }
 
 /// The line of a hop of `eqctx` that assumes the invariants of its two compositions and does
-/// not check them; empty when they have no invariant.
-pub(crate) fn unchecked_line<P: Project>(project: &P, eqctx: &EquivalenceContext<'_>) -> String {
+/// not check them; empty when they have no invariant, or when an invariant file does not load
+/// (the hop then fails on the same load error before it uses this line).
+pub(crate) fn hop_unchecked_line<P: Project>(project: &P, eqctx: &EquivalenceContext<'_>) -> String {
     let mut compositions = vec![
         eqctx.left_game_inst_ctx().game().name.clone(),
         eqctx.right_game_inst_ctx().game().name.clone(),
@@ -928,7 +929,7 @@ where
         subject: String::new(),
         fingerprint: BTreeMap::new(),
         unchecked: match listing {
-            ListingKind::Domino => unchecked_line(project, &eqctx),
+            ListingKind::Domino => hop_unchecked_line(project, &eqctx),
             ListingKind::EasyCrypt => String::new(),
         },
     };

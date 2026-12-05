@@ -886,7 +886,7 @@ where
         queries: QueryCounts::default(),
         left_syntactic,
         stop_reason: StopReason::Completed,
-        unchecked: crate::debug::lockstep_run::unchecked_line(project, &eqctx),
+        unchecked: crate::debug::lockstep_run::hop_unchecked_line(project, &eqctx),
     };
 
     if !admitted {
