@@ -427,7 +427,7 @@ pub(crate) struct Debug {
     pub(crate) claim: Option<String>,
     /// Which claims to check. `obligations` (the default): every claim of the game hop, each
     /// under its declared dependencies, as `domino prove` does. `core`: only `equal-aborts`,
-    /// `same-output`, `invariant` and the package and game invariants, each under its built-in
+    /// `same-output` and `invariant`, each under its built-in
     /// dependencies only (`no-abort`, `equal-aborts`, …). Project lemmas are neither checked
     /// nor assumed, as in EasyCrypt.
     #[clap(long, value_enum, default_value_t = ClaimSetArg::Obligations)]
@@ -522,9 +522,14 @@ pub(crate) struct Prove {
     /// Also restricts package invariants to their induction start.
     #[clap(long)]
     pub(crate) invariant_start: bool,
-    /// Only this game hop (as printed by `domino gamehops`). Needs `--theorem`.
+    /// Only this game hop (as printed by `domino gamehops`). Needs `--theorem`. The hop assumes
+    /// the invariants of its compositions and does not check them (see `--check-invariants`).
     #[clap(long)]
     pub(crate) gamehop: Option<usize>,
+    /// With `--gamehop N`: first do plain `--game C` for the two compositions of hop N, then
+    /// prove the hop.
+    #[clap(long, requires = "gamehop", conflicts_with_all = ["oracle", "claim"])]
+    pub(crate) check_invariants: bool,
     /// Only prove this theorem (default: all theorems).
     #[clap(long)]
     pub(crate) theorem: Option<String>,
@@ -539,12 +544,12 @@ pub(crate) struct Prove {
     /// subgame invariant on the entry points of its subgame, and the package invariants of each
     /// instance on the entry points of its one-package subgame (imports inlined). With
     /// `--package <instance>`: only the package invariants of that instance. Needs no
-    /// theorem. Assumes every invariant of `C` on the old state. Plain `domino prove` does not
-    /// run this check.
+    /// theorem. Assumes every invariant of `C` on the old state. Plain `domino prove` (and
+    /// `--theorem T` alone) runs this check for each composition of its equivalence hops
+    /// before the hops.
     #[clap(long, conflicts_with = "injective_randmap")]
     pub(crate) game: Option<String>,
-    /// Only prove the claims of this oracle. Package invariants are then only checked for
-    /// packages that have an oracle of this name, and only for that oracle.
+    /// Only prove the claims of this oracle. The run checks no invariant: the hops assume them.
     #[clap(long)]
     pub(crate) oracle: Option<String>,
     /// With `--package P` alone: a wildcard on the short (declared) names of P's invariants.
@@ -710,6 +715,19 @@ mod tests {
         assert!(pages.len() > 10, "{} pages", pages.len());
         for page in pages {
             assert_eq!(old_name(&page), None, "{page}");
+        }
+    }
+
+    #[test]
+    fn check_invariants_needs_gamehop_and_refuses_oracle_and_claim() {
+        assert!(parse(&words("prove --theorem T --gamehop 0 --check-invariants")).is_ok());
+        for line in [
+            "prove --theorem T --check-invariants",
+            "prove --theorem T --gamehop 0 --check-invariants --oracle O",
+            "prove --theorem T --gamehop 0 --check-invariants --claim invariant",
+            "debug --theorem T --gamehop 0 --check-invariants",
+        ] {
+            assert!(parse(&words(line)).is_err(), "{line} is accepted");
         }
     }
 }

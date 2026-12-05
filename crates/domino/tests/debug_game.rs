@@ -199,9 +199,10 @@ mod runs {
     #[test]
     fn the_project_index_lists_the_composition() {
         let project = copy_of(&se25());
-        // the project index exists first, so the game run updates it
+        // the project index exists first, so the game run updates it. The hop verifies: it
+        // assumes the game invariant `main` (ADR 0031) that `--game S` cannot prove.
         let theorem = debug_in(project.path(), &["--oracle", "O"]);
-        assert!(!theorem.status.success());
+        assert!(theorem.status.success(), "{}", text(&theorem));
         debug_in(project.path(), &["--game", "S"]);
         let summary =
             std::fs::read_to_string(project.path().join("_build/debug/summary.txt")).unwrap();

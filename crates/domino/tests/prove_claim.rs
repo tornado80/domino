@@ -126,12 +126,13 @@ fn clap_refuses_package_with_injective_randmap() {
 
 #[test]
 fn proof_claim_still_matches_the_equivalence_claims() {
-    // no equivalence claim matches, as before that is no error; the package section of the
-    // theorem is not filtered and its invariant fails
+    // no equivalence claim matches, as before that is no error; a `--claim` run checks no
+    // invariant and says so (ADR 0031)
     let out = prove(SE25, &["--theorem", "T", "--claim", "nope*"]);
     let text = text(&out);
+    assert!(out.status.success(), "{text}");
     assert!(!text.contains("no invariant of"), "{text}");
-    assert!(text.contains("package-invariant!main!P!"), "{text}");
+    assert!(text.contains("not checked in this run"), "{text}");
 }
 
 #[test]

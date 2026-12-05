@@ -102,6 +102,9 @@ pub fn render_tree(
     );
     let _ = writeln!(out, "strategy {}", meta.mode);
     let _ = writeln!(out, "claims {}", claim_names(meta));
+    if !meta.unchecked.is_empty() {
+        let _ = writeln!(out, "{}", meta.unchecked);
+    }
     let _ = writeln!(out, "\nlisting: inlined.txt");
     let _ = writeln!(
         out,

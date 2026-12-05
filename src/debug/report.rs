@@ -2116,6 +2116,7 @@ mod tests {
             },
             left_syntactic: 3,
             stop_reason: StopReason::Completed,
+            unchecked: String::new(),
         }
     }
 

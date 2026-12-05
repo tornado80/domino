@@ -41,7 +41,9 @@ pub(crate) fn assumption_note(comp: &crate::package::Composition) -> Option<Stri
 pub(crate) use free::oracle_frame;
 pub(crate) use free::{base_frame, claims, composition_theorem, free_theorem};
 pub(crate) use lookup::{check_export, composition_of};
-pub use prove::{prove_game, GameRequest};
+pub use prove::{
+    compositions_with_invariants, invariant_count, prove_game, unchecked_line, GameRequest,
+};
 pub use scope::{induction_note, one_sided, GameScope, OneSided};
 pub(crate) use scope::{scope_checks, Scoped};
 pub(crate) use subgame::{Check, CheckKind};

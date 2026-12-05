@@ -281,6 +281,7 @@ fn prove(p: &Prove) -> Result<(), Error> {
         &p.claim,
         p.invariant_start,
         p.injective_randmap,
+        p.check_invariants,
     )?;
     Ok(())
 }

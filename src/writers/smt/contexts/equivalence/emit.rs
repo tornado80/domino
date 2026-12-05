@@ -549,8 +549,9 @@ impl<'a> EquivalenceContext<'a> {
     /// One claim for each named package and game invariant of both game instances, each under
     /// `no-abort`. The base frame of a side tree assumes the left ones on the old state
     /// ([`emit_left_side_invariants_old`](Self::emit_left_side_invariants_old)); a side tree
-    /// (story 77) and an equivalence check only
-    /// [`generate_game_invariant_claims`](Self::generate_game_invariant_claims).
+    /// (story 77) checks only
+    /// [`generate_game_invariant_claims`](Self::generate_game_invariant_claims). An equivalence
+    /// checks none of them (ADR 0031).
     pub(crate) fn generate_game_or_package_invariant_claims(&self) -> Vec<ResolvedClaim> {
         fn invariant_claims(
             stmts: &[crate::gamehops::equivalence::smtrewrite::SmtStmt],
@@ -563,9 +564,8 @@ impl<'a> EquivalenceContext<'a> {
                         SmtStatementKind::PackageInvariant { .. } => {
                             ClaimKind::PackageInvariant { side }
                         }
-                        // an equivalence checks a subgame invariant on each of its oracles;
-                        // `domino prove --game` and `domino debug --game` check it on the entry
-                        // points of its subgame (ADR 0028, story 40)
+                        // `domino prove --game` and `domino debug --game` check a subgame
+                        // invariant on the entry points of its subgame (ADR 0028, story 40)
                         SmtStatementKind::GameInvariant { .. }
                         | SmtStatementKind::SubGameInvariant { .. } => {
                             ClaimKind::GameInvariant { side }
@@ -593,10 +593,9 @@ impl<'a> EquivalenceContext<'a> {
         claims
     }
 
-    /// The game-invariant claims of this equivalence: what `prove` and the debugger's claim
-    /// sets check. Package invariants are not claims of an equivalence (story 74): `domino prove`
-    /// checks each package once on its own, and the equivalence only assumes them on the old
-    /// states.
+    /// The game and subgame invariant claims of the left and the right game instance: what a
+    /// one-sided check of a composition (`--game C`) proves on its left side. An equivalence
+    /// does not prove them: it assumes them (ADR 0031).
     pub(crate) fn generate_game_invariant_claims(&self) -> Vec<ResolvedClaim> {
         self.generate_game_or_package_invariant_claims()
             .into_iter()
@@ -1490,7 +1489,6 @@ mod story74_tests {
 
     use crate::gamehops::GameHop;
     use crate::project::Project as _;
-    use crate::theorem::ClaimKind;
     use crate::transforms::{theorem_transforms::EquivalenceTransform, TheoremTransform};
     use crate::writers::smt::contexts::EquivalenceContext;
 
@@ -1516,11 +1514,9 @@ mod story74_tests {
         eqctx.load_invariants(&project).unwrap();
         eqctx.resolve_claims().unwrap();
 
-        let claims = eqctx.generate_game_invariant_claims();
+        let claims = crate::debug::claims::obligations(&eqctx, "Step");
         assert!(
-            claims
-                .iter()
-                .all(|c| !matches!(c.kind(), ClaimKind::PackageInvariant { .. })),
+            claims.iter().all(|c| c.kind().invariant_side().is_none()),
             "{claims:?}"
         );
 
@@ -1537,6 +1533,39 @@ mod story74_tests {
                 assert!(smt.contains(&fact), "{fact} missing in {smt}");
             }
         }
+    }
+
+    /// Story SE 46 (ADR 0031): no claim of an equivalence is a game invariant, and every other
+    /// claim assumes the game invariants on both new states.
+    #[test]
+    fn an_equivalence_has_no_game_invariant_claim_but_assumes_each_one() {
+        const GAME: &str = "testdata/check-invariants";
+        let files = crate::project::DirectoryFiles::load(std::path::Path::new(GAME)).unwrap();
+        let project =
+            crate::project::DirectoryProject::load(std::path::PathBuf::from(GAME), &files).unwrap();
+        let theorem = project.get_theorem("Proof").unwrap();
+        let (theorem, auxs) = EquivalenceTransform.transform_theorem(theorem).unwrap();
+        let GameHop::Equivalence(eq) = &theorem.game_hops[0] else {
+            unreachable!()
+        };
+        let mut eqctx = EquivalenceContext::new(eq, &theorem, &auxs);
+        eqctx.load_invariants(&project).unwrap();
+        eqctx.resolve_claims().unwrap();
+
+        let claims = crate::debug::claims::obligations(&eqctx, "Inc");
+        assert_eq!(
+            claims.iter().map(|c| c.name()).collect::<Vec<_>>(),
+            vec!["equal-aborts", "same-output", "invariant"]
+        );
+        let names = eqctx.claim_own_dependency_names(&claims[1]);
+        assert!(
+            names.iter().any(|n| n.starts_with("game-invariant!zero!")),
+            "{names:?}"
+        );
+        let smt = eqctx
+            .emit_oracle_claim_assert(&claims[1], "Inc")
+            .to_string();
+        assert!(smt.contains("game-invariant!zero!"), "{smt}");
     }
 
     #[test]

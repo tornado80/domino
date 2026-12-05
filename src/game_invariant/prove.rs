@@ -12,7 +12,7 @@ use crate::{
 use super::error::{Error, Result};
 use super::free::composition_theorem;
 use super::lookup::{check_export, composition_of};
-use super::scope::{induction_note, scope_checks, GameScope};
+use super::scope::{every_claim, induction_note, scope_checks, GameScope};
 use super::subgame::{Check, CheckKind};
 use super::verify::{assumed_packages, assumption_line, GameInvariantSmtDriver, UI_SECTION_NAME};
 
@@ -95,6 +95,55 @@ pub fn prove_game<P: Project + Sync>(
             failed_claims,
         })
     }
+}
+
+/// The number of invariants that plain `--game C` checks for composition `composition`: its
+/// game, subgame and package invariants. `0` when `C` declares no invariant and no package of
+/// it does (then no invariant file is read).
+///
+/// Errors: [`Error::UnknownComposition`] and the load errors of the invariant files.
+pub fn invariant_count<P: Project>(project: &P, composition: &str) -> Result<usize> {
+    let comp = composition_of(project, composition)?;
+    if comp.invariants.is_empty() && comp.pkgs.iter().all(|i| i.pkg.invariants.is_empty()) {
+        return Ok(0);
+    }
+    let (theorem, eq) = composition_theorem(comp);
+    let (theorem_eq, auxs_eq) = EquivalenceTransform.transform_theorem(&theorem)?;
+    let mut eqctx = EquivalenceContext::new(&eq, &theorem_eq, &auxs_eq);
+    eqctx.load_invariants(project).map_err(Box::new)?;
+    Ok(every_claim(&eqctx, comp).len())
+}
+
+/// The compositions of `compositions` that have an invariant, in their order, and the sum of
+/// their [`invariant_count`]s.
+///
+/// Errors: as [`invariant_count`].
+pub fn compositions_with_invariants<P: Project>(
+    project: &P,
+    compositions: &[String],
+) -> Result<(Vec<String>, usize)> {
+    let mut with_invariants = Vec::new();
+    let mut count = 0;
+    for composition in compositions {
+        let n = invariant_count(project, composition)?;
+        if n > 0 {
+            with_invariants.push(composition.clone());
+            count += n;
+        }
+    }
+    Ok((with_invariants, count))
+}
+
+/// The report line of a run that assumes `count` invariants of `compositions` and does not
+/// check them (ADR 0031 point 5); `None` when `count` is `0`.
+pub fn unchecked_line(count: usize, compositions: &[String]) -> Option<String> {
+    (count > 0).then(|| {
+        format!(
+            "assumes {count} invariants, not checked in this run; domino prove --game C (C in: \
+             {}) or --gamehop N --check-invariants checks them",
+            compositions.join(", ")
+        )
+    })
 }
 
 /// The UI row of `check`: the composition, then the subgame invariant or the instance.

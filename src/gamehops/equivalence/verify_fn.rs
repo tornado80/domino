@@ -213,19 +213,6 @@ impl<'a, Backend: SmtSolverBackend + Sync, Proj: Project + Sync>
         Ok(())
     }
 
-    fn generate_game_invariant_start_asserts(&self) -> Vec<(String, SmtExpr)> {
-        self.eqctx
-            .generate_game_invariant_claims()
-            .iter()
-            .map(|claim| {
-                let smt = self
-                    .eqctx
-                    .emit_game_or_package_invariant_start_assert(claim);
-                (claim.name().to_string(), smt)
-            })
-            .collect()
-    }
-
     fn verify_invariant_start<UI: TheoremUI + Send>(
         &self,
         ui: Arc<Mutex<&mut UI>>,
@@ -239,11 +226,11 @@ impl<'a, Backend: SmtSolverBackend + Sync, Proj: Project + Sync>
         let mut base_smt = equivalence_smt.to_owned();
         base_smt.push(initial_state_values.as_slice());
 
-        let mut checks: Vec<(String, SmtExpr)> = vec![(
+        // the package, game and subgame invariants are assumed, not claims (ADR 0031)
+        let checks: Vec<(String, SmtExpr)> = vec![(
             "invariant".to_string(),
             self.eqctx.emit_invariant_start_assert(),
         )];
-        checks.append(&mut self.generate_game_invariant_start_asserts());
 
         let num_claims = checks.len();
         self.verify_as_ui_claim_group(ui.clone(), &claim_group, num_claims, || {
@@ -291,9 +278,8 @@ impl<'a, Backend: SmtSolverBackend + Sync, Proj: Project + Sync>
         equivalence_smt: &SmtBuf,
         oracle: &Export,
     ) -> Vec<Result<()>> {
-        let mut claims = self.eqctx.proof_tree(oracle.name());
-
-        claims.append(&mut self.eqctx.generate_game_invariant_claims());
+        // the package, game and subgame invariants are assumed, not claims (ADR 0031)
+        let claims = self.eqctx.proof_tree(oracle.name());
 
         let claim_group = ClaimGroup::Oracle {
             oracle_name: oracle.name().to_string(),

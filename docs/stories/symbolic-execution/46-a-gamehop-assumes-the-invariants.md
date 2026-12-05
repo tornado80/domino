@@ -63,17 +63,17 @@ subgame invariants a second meaning, and fills the debugger's hop tree with inva
 
 ## 3. Tests first
 
-- [ ] The claims of an equivalence have no package, game or subgame invariant claims; the other
+- [x] The claims of an equivalence have no package, game or subgame invariant claims; the other
       claims still assume them (check the SMT on a small fixture).
-- [ ] A theorem run runs `--game C` for each used composition before the hops (a fixture where a
+- [x] A theorem run runs `--game C` for each used composition before the hops (a fixture where a
       game invariant fails: the run fails at the composition check).
-- [ ] `--gamehop N` alone does not check invariants and prints the line; with
+- [x] `--gamehop N` alone does not check invariants and prints the line; with
       `--check-invariants` it checks the two compositions first.
-- [ ] clap rejects `--check-invariants` without `--gamehop`, or with `--oracle` / `--claim`.
-- [ ] `debug --gamehop N` has no invariant marks and writes the line in `summary.txt`.
+- [x] clap rejects `--check-invariants` without `--gamehop`, or with `--oracle` / `--claim`.
+- [x] `debug --gamehop N` has no invariant marks and writes the line in `summary.txt`.
 
 ## 4. Acceptance
 
-- [ ] All touched tests green (filtered runs only, 6 GB cap, skip `4whs`, `4WHS`, `yao`,
+- [x] All touched tests green (filtered runs only, 6 GB cap, skip `4whs`, `4WHS`, `yao`,
       `full4whs`; list a filter's tests with `--list` first). Never prove a 4WHS-size project.
-- [ ] Complexity: gate or hand count, as the epic says. `Project::prove` must not grow over CC 15.
+- [x] Complexity: gate or hand count, as the epic says. `Project::prove` must not grow over CC 15.

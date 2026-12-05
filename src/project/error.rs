@@ -55,6 +55,9 @@ pub enum Error {
     PackageInvariantError(#[from] crate::package_invariant::error::Error),
     #[diagnostic(transparent)]
     #[error(transparent)]
+    GameInvariant(#[from] crate::game_invariant::error::Error),
+    #[diagnostic(transparent)]
+    #[error(transparent)]
     ParsePackage(#[from] parser::package::ParsePackageError),
     #[diagnostic(transparent)]
     #[error(transparent)]

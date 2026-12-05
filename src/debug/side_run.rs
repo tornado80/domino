@@ -428,6 +428,7 @@ pub(crate) fn execute_one_sided<B: SmtSolverBackend>(
         fingerprint: std::iter::once(("all".to_string(), fingerprint.hex.clone()))
             .chain(fingerprint.parts.clone())
             .collect(),
+        unchecked: String::new(),
     };
 
     let mut solver = if opts.transcript {

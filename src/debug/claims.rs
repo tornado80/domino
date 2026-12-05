@@ -147,8 +147,8 @@ impl ClaimQuery {
 
 /// The full obligation set of `oracle`: what `domino prove` discharges. `equal-aborts`,
 /// `same-output` and `invariant` come first, then the rest of the proof tree in declaration
-/// order, then the generated game-invariant claims — so a report reads like `prove`'s. Package
-/// invariants are checked once for each package (story 74), not here.
+/// order, so a report reads like `prove`'s. The package, game and subgame invariants are assumed,
+/// not claims (ADR 0031): plain `--game C` checks them.
 pub(crate) fn obligations(eqctx: &EquivalenceContext<'_>, oracle: &str) -> Vec<ResolvedClaim> {
     const FIRST: [&str; 3] = ["equal-aborts", "same-output", "invariant"];
     let mut ranked: Vec<(usize, ResolvedClaim)> = eqctx
@@ -162,12 +162,6 @@ pub(crate) fn obligations(eqctx: &EquivalenceContext<'_>, oracle: &str) -> Vec<R
             (rank, claim)
         })
         .collect();
-    ranked.extend(
-        eqctx
-            .generate_game_invariant_claims()
-            .into_iter()
-            .map(|claim| (FIRST.len() + 1, claim)),
-    );
     ranked.sort_by_key(|(rank, _)| *rank);
     ranked.into_iter().map(|(_, claim)| claim).collect()
 }
@@ -184,8 +178,7 @@ pub enum ClaimSet {
     /// The oracle's obligation set, each claim with its own declared dependencies, narrowed to
     /// one claim by name.
     Obligations { only: Option<String> },
-    /// The core claim set: `equal-aborts`, `same-output`, `invariant`, and the generated package
-    /// and game invariant claims, each under its built-in dependencies only. Project lemmas and
+    /// The core claim set: `equal-aborts`, `same-output`, and `invariant`, each under its built-in dependencies only. Project lemmas and
     /// other declared claims are neither checked nor assumed. Narrowed to one claim by name.
     Core { only: Option<String> },
 }
@@ -256,14 +249,7 @@ impl ClaimSet {
                 });
             }
             ClaimSet::Obligations { .. } => obligations(eqctx, oracle),
-            ClaimSet::Core { .. } => {
-                let generated: Vec<String> = eqctx
-                    .generate_game_invariant_claims()
-                    .iter()
-                    .map(|c| c.name().to_string())
-                    .collect();
-                core_claims(obligations(eqctx, oracle), &generated)
-            }
+            ClaimSet::Core { .. } => core_claims(obligations(eqctx, oracle)),
         };
         let claims = narrow(declared, self.only(), self.is_core())?;
         Ok(ResolvedClaims {
@@ -287,16 +273,13 @@ impl ClaimSet {
     }
 }
 
-/// The core claim set of `obligations`: `equal-aborts`, `same-output`, `invariant` and the
-/// claims named in `generated`, each keeping only the dependencies [`false_by_terminals`] knows.
-pub(crate) fn core_claims(
-    obligations: Vec<ResolvedClaim>,
-    generated: &[String],
-) -> Vec<ResolvedClaim> {
+/// The core claim set of `obligations`: `equal-aborts`, `same-output`, and `invariant`,
+/// each keeping only the dependencies [`false_by_terminals`] knows.
+pub(crate) fn core_claims(obligations: Vec<ResolvedClaim>) -> Vec<ResolvedClaim> {
     const CORE: [&str; 3] = ["equal-aborts", "same-output", "invariant"];
     obligations
         .into_iter()
-        .filter(|c| CORE.contains(&c.name()) || generated.iter().any(|g| g == c.name()))
+        .filter(|c| CORE.contains(&c.name()))
         .map(|mut c| {
             c.dependencies.retain(|d| is_built_in_dependency(d.name()));
             c
@@ -695,15 +678,8 @@ mod tests {
             ),
             declared("my-lemma", ClaimKind::ProjectLemma, &[]),
             declared("relation-r", ClaimKind::StateRelation, &["left-no-abort"]),
-            declared(
-                "pkg-inv",
-                ClaimKind::PackageInvariant {
-                    side: crate::theorem::InvariantSide::Left,
-                },
-                &["no-abort"],
-            ),
         ];
-        let core = core_claims(obligations, &["pkg-inv".to_string()]);
+        let core = core_claims(obligations);
         let s = |v: &str| v.to_string();
         assert_eq!(
             names_and_dependencies(&core),
@@ -711,7 +687,6 @@ mod tests {
                 (s("equal-aborts"), vec![]),
                 (s("same-output"), vec![s("no-abort")]),
                 (s("invariant"), vec![s("no-abort")]),
-                (s("pkg-inv"), vec![s("no-abort")]),
             ]
         );
     }

@@ -170,7 +170,10 @@ pub(crate) fn scope_checks(
 
 /// The claims of plain `--game C`: the game and subgame invariants, then the package
 /// invariants of each instance of `comp`, in composition order.
-fn every_claim(eqctx: &EquivalenceContext<'_>, comp: &Composition) -> Vec<ResolvedClaim> {
+pub(crate) fn every_claim(
+    eqctx: &EquivalenceContext<'_>,
+    comp: &Composition,
+) -> Vec<ResolvedClaim> {
     let mut all = claims(eqctx);
     for inst in &comp.pkgs {
         all.extend(package_claims(eqctx, &inst.name));

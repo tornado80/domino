@@ -34,7 +34,7 @@ After this epic:
 | Order | # | Story | File | Depends on | Status |
 |---|---|---|---|---|---|
 | 1 | 45 | Plain `--game C` checks every invariant of `C` | `45-plain-game-checks-every-invariant.md` | — | Done |
-| 2 | 46 | An equivalence assumes the invariants; a theorem run checks them first | `46-a-gamehop-assumes-the-invariants.md` | 45 | Open |
+| 2 | 46 | An equivalence assumes the invariants; a theorem run checks them first | `46-a-gamehop-assumes-the-invariants.md` | 45 | Done |
 | 3 | 47 | Subgame entry points are named `<instance>.<oracle>` | `47-subgame-entry-point-names.md` | — | Open |
 | 4 | 48 | Every inlined frame has a closing line in both listings | `48-one-frame-shape.md` | — | Open |
 | 5 | 49 | Viewer clean-up: shared code, no sequential link, a browser test | `49-viewer-clean-up.md` | — | Open |

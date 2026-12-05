@@ -82,7 +82,9 @@ reduction or a conjecture. Game hops are numbered from 0 in the order the theore
 _Avoid_: proofstep, proof step.
 
 **Equivalence** — a game hop claiming two game instances are perfectly indistinguishable. Its
-obligations are discharged per exported oracle.
+obligations are discharged per exported oracle. It assumes the package, game and subgame
+invariants of its two game instances and does not prove them (ADR 0031): a theorem run, or
+`--gamehop N --check-invariants`, checks them first with plain `--game C`.
 
 **Assumption** — a named pair of game instances, the **assumption games**, that the theorem takes
 as indistinguishable without proof.
@@ -169,10 +171,11 @@ applies to every game instance of that composition. Domino assumes
 and proves it the same way as a package invariant.
 _Distinguish_: **state relation** and **invariant**. Those relate the two sides of an equivalence. A
 package invariant or a game invariant is about **one side** only.
-_Distinguish_ also the two strengths of a game invariant check: inside an equivalence, it is proved
+_Distinguish_ also the two strengths of a game invariant check: inside an equivalence, it was proved
 for the two game instances, with their constants bound; on its own, it is proved for its
-composition, for every value of the composition's parameters. ADR 0031 keeps only the second: an
-equivalence assumes the invariants, and a theorem run checks them first for each composition. The second is the stronger claim and
+composition, for every value of the composition's parameters. Since story 46 (ADR 0031) only the
+second is left: an equivalence assumes the invariants, and a theorem run checks them first for
+each composition. The second is the stronger claim and
 the one the side-invariant lemma needs. "The game" of a game invariant check on its own is always
 the composition, never a game instance.
 

@@ -13,6 +13,7 @@ use error::Result;
 
 use crate::parser::ast::Identifier;
 use crate::{
+    game_invariant,
     gamehops::{equivalence::EquivalenceSmtDriver, GameHop},
     package::{Composition, Package},
     package_invariant::{
@@ -38,6 +39,17 @@ pub mod directory;
 pub use directory::{DirectoryFiles, DirectoryProject};
 
 pub mod error;
+
+/// The equivalence of an equivalence or hybrid hop; `None` for a reduction or a conjecture.
+fn hop_equivalence<'a>(
+    game_hop: &'a GameHop<'_>,
+) -> Option<&'a crate::gamehops::equivalence::Equivalence> {
+    match game_hop {
+        GameHop::Equivalence(eq) => Some(eq),
+        GameHop::Hybrid(hybrid) => Some(hybrid.equivalence()),
+        GameHop::Reduction(_) | GameHop::Conjecture(_) => None,
+    }
+}
 
 pub trait Project {
     fn get_root_dir(&self) -> PathBuf;
@@ -100,67 +112,72 @@ pub trait Project {
         Ok(())
     }
 
-    /// The names of the packages that declare an invariant, sorted.
-    fn packages_with_invariants(&self) -> Vec<&str> {
-        let mut names: Vec<&str> = self
-            .packages()
-            .filter(|name| {
-                self.get_package(name)
-                    .is_some_and(|pkg| !pkg.invariants.is_empty())
-            })
-            .collect();
-        names.sort();
-        names
-    }
-
-    /// The packages whose invariant needs to be proved for the requested part of the project.
-    ///
-    /// Package invariants are used as assumptions in equivalence proofs, so we only need those of
-    /// the packages that are instantiated in a game of an equivalence (or hybrid) game hop that we
-    /// are actually going to verify. When the whole project is proved, all package invariants are
-    /// checked.
-    fn required_package_invariants(
+    /// The compositions of the game instances of the equivalence and hybrid hops that a run of
+    /// `req_theorem` (all theorems when `None`) and `req_proofstep` selects, sorted and each once.
+    /// These hops assume the invariants of these compositions (ADR 0031).
+    fn hop_compositions(
         &self,
         req_theorem: &Option<String>,
         req_proofstep: Option<usize>,
-    ) -> Vec<&str> {
-        let all = self.packages_with_invariants();
-
-        let Some(req_theorem) = req_theorem else {
-            return all;
-        };
-
-        let Some(theorem) = self.get_theorem(req_theorem) else {
-            return vec![];
-        };
-
-        let mut needed: Vec<&str> = all
-            .into_iter()
-            .filter(|pkg_name| {
+    ) -> Vec<String> {
+        let mut names: Vec<String> = self
+            .theorems()
+            .filter(|key| req_theorem.as_deref().is_none_or(|req| req == *key))
+            .filter_map(|key| self.get_theorem(key))
+            .flat_map(|theorem| {
                 theorem
                     .game_hops
                     .iter()
                     .enumerate()
                     .filter(|(i, _)| req_proofstep.is_none_or(|req| *i == req))
-                    .filter_map(|(_, game_hop)| match game_hop {
-                        GameHop::Equivalence(eq) => Some(eq),
-                        GameHop::Hybrid(hybrid) => Some(hybrid.equivalence()),
-                        GameHop::Reduction(_) | GameHop::Conjecture(_) => None,
-                    })
+                    .filter_map(|(_, game_hop)| hop_equivalence(game_hop))
                     .flat_map(|eq| [eq.left_name(), eq.right_name()])
-                    .filter_map(|game_inst_name| theorem.find_game_instance(game_inst_name))
-                    .any(|game_inst| {
-                        game_inst
-                            .game()
-                            .pkgs
-                            .iter()
-                            .any(|pkg_inst| pkg_inst.pkg.name == *pkg_name)
-                    })
+                    .filter_map(|name| theorem.find_game_instance(name))
+                    .map(|inst| inst.game_name().to_string())
             })
             .collect();
+        names.sort();
+        names.dedup();
+        names
+    }
 
-        needed.sort();
-        needed
+    /// Before the hops of a run: with `check`, plain `domino prove --game C` for each of
+    /// `compositions` that has an invariant (ADR 0031 points 2 and 3); the first failed
+    /// composition stops the run. Without `check`, prints the line of
+    /// [`game_invariant::unchecked_line`] when the hops assume an invariant.
+    fn check_hop_invariants(
+        &self,
+        backend: &(impl SmtSolverBackend + Sync),
+        compositions: &[String],
+        check: bool,
+        transcript: bool,
+        parallel: usize,
+        invariant_start: bool,
+    ) -> Result<()>
+    where
+        Self: Sized + Sync,
+    {
+        let (with_invariants, count) =
+            game_invariant::compositions_with_invariants(self, compositions)?;
+        if !check {
+            if let Some(line) = game_invariant::unchecked_line(count, &with_invariants) {
+                println!("{line}");
+            }
+            return Ok(());
+        }
+        for composition in &with_invariants {
+            let scope = game_invariant::GameScope::new(composition, None);
+            let req = game_invariant::GameRequest {
+                scope: &scope,
+                oracle: None,
+                invariant_start,
+                claim: None,
+                transcript,
+                parallel,
+            };
+            game_invariant::prove_game(self, backend, &req)?;
+        }
+        Ok(())
     }
 
     /// Proves the invariants of the given packages, as one section of the UI.
@@ -252,8 +269,12 @@ pub trait Project {
         )
     }
 
-    // we might want to return a theorem trace here instead
-    // we could then extract the theorem viewer output and other useful info trom the trace
+    /// Proves the selected theorems. A theorem run (no `req_proofstep`, `req_oracle`,
+    /// `req_claim` or `injective_randmap`) and a run with `check_invariants` first check the
+    /// invariants of each composition of the selected equivalence and hybrid hops with plain
+    /// `--game C`; any other run assumes them and says so (ADR 0031). Each equivalence assumes
+    /// the package, game and subgame invariants and proves only its own claims.
+    #[allow(clippy::too_many_arguments)]
     fn prove(
         &self,
         backend: &(impl SmtSolverBackend + Sync),
@@ -265,112 +286,63 @@ pub trait Project {
         req_claim: &Option<String>,
         invariant_start: bool,
         injective_randmap: bool,
+        check_invariants: bool,
     ) -> Result<()>
     where
         Self: Sized + Sync,
     {
-        let mut theorem_keys: Vec<_> = self.theorems().collect();
-        theorem_keys.sort();
-
-        // Package invariants are theorem-independent, so we prove them once, up front, for the
-        // packages the requested part of the project actually relies on. When the user asks for a
-        // specific oracle, we only look at the packages that have an oracle of that name.
-        let package_invariants: Vec<&str> = self
-            .required_package_invariants(req_theorem, req_proofstep)
-            .into_iter()
-            .filter(|pkg_name| match req_oracle {
-                Some(req_oracle) if !invariant_start => self
-                    .get_package(pkg_name)
-                    .unwrap()
-                    .oracles
-                    .iter()
-                    .any(|odef| &odef.sig.name == req_oracle),
-                _ => true,
-            })
-            .collect();
-
-        let num_sections = theorem_keys.len() + usize::from(!package_invariants.is_empty());
-        let mut ui = IndicatifTheoremUI::new(num_sections.try_into().unwrap());
-
-        self.prove_package_invariants(
-            &mut ui,
+        let theorem_run = req_proofstep.is_none()
+            && req_oracle.is_none()
+            && req_claim.is_none()
+            && !injective_randmap;
+        self.check_hop_invariants(
             backend,
+            &self.hop_compositions(req_theorem, req_proofstep),
+            theorem_run || check_invariants,
             transcript,
             parallel,
-            &package_invariants,
-            req_oracle,
-            None, // plain `prove`: `--claim` matches the equivalence claims only
             invariant_start,
         )?;
+
+        let mut theorem_keys: Vec<_> = self.theorems().collect();
+        theorem_keys.sort();
+        let mut ui = IndicatifTheoremUI::new(theorem_keys.len().try_into().unwrap());
 
         for theorem_key in theorem_keys.into_iter() {
             let theorem = self.get_theorem(theorem_key).unwrap();
             ui.start_theorem(&theorem.name, theorem.game_hops.len().try_into().unwrap());
-
-            if let Some(ref req_theorem) = req_theorem {
-                if theorem_key != req_theorem {
-                    ui.finish_theorem(&theorem.name);
-                    continue;
-                }
+            if req_theorem.as_deref().is_some_and(|req| req != theorem_key) {
+                ui.finish_theorem(&theorem.name);
+                continue;
             }
 
             for (i, game_hop) in theorem.game_hops.iter().enumerate() {
-                ui.start_proofstep(&theorem.name, &format!("{game_hop}"));
-
-                if let Some(ref req_proofstep) = req_proofstep {
-                    if i != *req_proofstep {
-                        ui.finish_proofstep(&theorem.name, &format!("{game_hop}"));
-                        continue;
+                let hop_name = format!("{game_hop}");
+                ui.start_proofstep(&theorem.name, &hop_name);
+                if req_proofstep.is_none_or(|req| req == i) {
+                    match hop_equivalence(game_hop) {
+                        Some(eq) => {
+                            let (theorem, auxs) =
+                                EquivalenceTransform.transform_theorem(theorem)?;
+                            let mut eqctx = EquivalenceContext::new(eq, &theorem, &auxs);
+                            eqctx.load_invariants(self)?;
+                            EquivalenceSmtDriver::new(
+                                &eqctx,
+                                self,
+                                backend,
+                                transcript,
+                                req_oracle.as_deref(),
+                                req_claim.as_deref(),
+                                parallel,
+                                invariant_start,
+                                injective_randmap,
+                            )
+                            .verify(&mut ui)?;
+                        }
+                        None => ui.proofstep_is_reduction(&theorem.name, &hop_name),
                     }
                 }
-
-                match game_hop {
-                    GameHop::Reduction(_) => {
-                        ui.proofstep_is_reduction(&theorem.name, &format!("{game_hop}"));
-                    }
-                    GameHop::Conjecture(_) => {
-                        ui.proofstep_is_reduction(&theorem.name, &format!("{game_hop}"));
-                    }
-                    GameHop::Equivalence(eq) => {
-                        let (theorem, auxs) = EquivalenceTransform.transform_theorem(theorem)?;
-
-                        let mut eqctx = EquivalenceContext::new(eq, &theorem, &auxs);
-                        eqctx.load_invariants(self)?;
-
-                        let mut driver = EquivalenceSmtDriver::new(
-                            &eqctx,
-                            self,
-                            backend,
-                            transcript,
-                            req_oracle.as_deref(),
-                            req_claim.as_deref(),
-                            parallel,
-                            invariant_start,
-                            injective_randmap,
-                        );
-                        driver.verify(&mut ui)?;
-                    }
-                    GameHop::Hybrid(hyb) => {
-                        let (theorem, auxs) = EquivalenceTransform.transform_theorem(theorem)?;
-
-                        let mut eqctx = EquivalenceContext::new(hyb.equivalence(), &theorem, &auxs);
-                        eqctx.load_invariants(self)?;
-
-                        let mut driver = EquivalenceSmtDriver::new(
-                            &eqctx,
-                            self,
-                            backend,
-                            transcript,
-                            req_oracle.as_deref(),
-                            req_claim.as_deref(),
-                            parallel,
-                            invariant_start,
-                            injective_randmap,
-                        );
-                        driver.verify(&mut ui)?;
-                    }
-                }
-                ui.finish_proofstep(&theorem.name, &format!("{game_hop}"));
+                ui.finish_proofstep(&theorem.name, &hop_name);
             }
 
             ui.finish_theorem(&theorem.name);
@@ -496,24 +468,30 @@ pub trait Project {
 }
 
 #[cfg(test)]
-mod story74_tests {
+mod story46_tests {
     use super::{DirectoryFiles, DirectoryProject, Project};
 
-    /// Both game instances of the equivalence (`left`, `right`) use `Ctr`; a whole-theorem
-    /// `prove` checks it once.
+    /// Both game instances of the equivalence (`left`, `right`) use one composition; a run
+    /// checks it once (ADR 0031).
     #[test]
-    fn a_theorem_checks_each_needed_package_once() {
-        let root = "test-projects/test-package-invariant-imports";
+    fn a_run_checks_each_composition_of_its_hops_once() {
+        let root = "test-projects/test-game-invariant-consts";
         let files = DirectoryFiles::load(std::path::Path::new(root)).unwrap();
         let project = DirectoryProject::load(std::path::PathBuf::from(root), &files).unwrap();
 
         assert_eq!(
-            project.required_package_invariants(&Some("Proof".to_string()), None),
-            vec!["Ctr"]
+            project.hop_compositions(&Some("Proof".to_string()), Some(0)),
+            vec!["C", "D"]
+        );
+        assert_eq!(project.hop_compositions(&None, None), vec!["C", "D"]);
+        assert!(project.hop_compositions(&None, Some(1)).is_empty());
+        assert_eq!(
+            crate::game_invariant::invariant_count(&project, "C").unwrap(),
+            1
         );
         assert_eq!(
-            project.required_package_invariants(&None, None),
-            vec!["Ctr"]
+            crate::game_invariant::invariant_count(&project, "D").unwrap(),
+            0
         );
     }
 }

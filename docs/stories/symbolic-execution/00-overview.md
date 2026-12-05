@@ -190,6 +190,20 @@ part of the invariants of `C` says that the induction is complete only when ever
 `prove` (wildcard) and is an error that lists the full names in `debug`. The
 EasyCrypt commands do not change.
 
+After story 46 (ADR 0031), an equivalence has no package, game or subgame invariant claim. It
+assumes these invariants (old-state assertions in the base frame, new-state assumptions of each
+claim except `no-abort` and `equal-aborts`) and proves only its own claims:
+
+| `domino prove` run | Invariant check before the hops |
+|---|---|
+| no `--gamehop`, `--oracle`, `--claim`, `--injective-randmap` (a theorem run, `--theorem T` included) | plain `--game C` for each composition of the selected equivalence and hybrid hops that has an invariant, sorted by name, each once; the first failure stops the run |
+| `--gamehop N --check-invariants` | plain `--game C` for the two compositions of hop `N` |
+| any other run (`--gamehop N`, `--oracle`, `--claim`) | none; one line `assumes N invariants, not checked in this run; …` |
+
+The theorem run does not prove the package templates any more (`--package P` still does).
+`domino debug --gamehop N` writes the same line in each `summary.txt` of the hop (Domino
+listing only; `domino easycrypt debug` does not change).
+
 ## 6. Working agreement (important)
 
 - Implementation is done by **Sonnet in extra-high thinking mode**, **one story per session**,

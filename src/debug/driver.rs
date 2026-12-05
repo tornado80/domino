@@ -335,6 +335,10 @@ pub struct DebugRun {
     /// at the same field position so the serialised order stays predictable.
     /// `Completed` unless `--max-paths` fired or a `Ctrl-C` landed.
     pub stop_reason: StopReason,
+    /// The line of a hop that assumes invariants it does not check (ADR 0031 point 5);
+    /// `summary.txt` prints it. Empty when the hop assumes no invariant.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub unchecked: String,
 }
 
 /// One claim of the run's claim set.
@@ -882,6 +886,7 @@ where
         queries: QueryCounts::default(),
         left_syntactic,
         stop_reason: StopReason::Completed,
+        unchecked: crate::debug::lockstep_run::unchecked_line(project, &eqctx),
     };
 
     if !admitted {
@@ -1966,6 +1971,9 @@ pub fn render_tree(run: &DebugRun) -> String {
     );
     let _ = writeln!(out, "oracle {}, claim {}", run.oracle, run.claim);
     let _ = writeln!(out, "strategy {}", run.strategy);
+    if !run.unchecked.is_empty() {
+        let _ = writeln!(out, "{}", run.unchecked);
+    }
     let admitted: Vec<&str> = run
         .claims
         .iter()
@@ -2359,8 +2367,7 @@ mod tests {
             let mut eqctx = EquivalenceContext::new(eq, &theorem_eq, &auxs_eq);
             eqctx.load_invariants(proj).unwrap();
 
-            let mut claims = eqctx.proof_tree("PKGEN");
-            claims.extend(eqctx.generate_game_invariant_claims());
+            let claims = eqctx.proof_tree("PKGEN");
             let claim = claims
                 .iter()
                 .find(|c| c.name() == "same-output")

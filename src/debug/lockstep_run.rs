@@ -170,6 +170,21 @@ pub struct GoalsView {
     pub claims: Vec<ClaimGoalView>,
 }
 
+/// The line of a hop of `eqctx` that assumes the invariants of its two compositions and does
+/// not check them; empty when they have no invariant.
+pub(crate) fn unchecked_line<P: Project>(project: &P, eqctx: &EquivalenceContext<'_>) -> String {
+    let mut compositions = vec![
+        eqctx.left_game_inst_ctx().game().name.clone(),
+        eqctx.right_game_inst_ctx().game().name.clone(),
+    ];
+    compositions.sort();
+    compositions.dedup();
+    crate::game_invariant::compositions_with_invariants(project, &compositions)
+        .ok()
+        .and_then(|(with, count)| crate::game_invariant::unchecked_line(count, &with))
+        .unwrap_or_default()
+}
+
 /// What a lockstep run is about: its identity, options, goals and listings.
 /// Everything here is known before the engine starts.
 #[derive(Debug, Clone, Serialize)]
@@ -240,6 +255,10 @@ pub struct LockstepMeta {
     /// tree; empty for a joint tree, whose fingerprint `prove` keeps with its saved tree.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub fingerprint: BTreeMap<String, String>,
+    /// The line of a game hop on the Domino listing that assumes invariants it does not check
+    /// (ADR 0031 point 5); `summary.txt` prints it. Empty otherwise.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub unchecked: String,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -908,6 +927,10 @@ where
         one_sided: false,
         subject: String::new(),
         fingerprint: BTreeMap::new(),
+        unchecked: match listing {
+            ListingKind::Domino => unchecked_line(project, &eqctx),
+            ListingKind::EasyCrypt => String::new(),
+        },
     };
 
     let smt_header = format!(
